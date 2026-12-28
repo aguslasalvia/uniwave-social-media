@@ -89,6 +89,8 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | GET | `/comments/?postId=` | ✅ | Lista comentarios de un post |
 | POST | `/comments/create` | ✅ | Crea comentario |
 | GET | `/user/stats` | ✅ | Posts / seguidores / seguidos |
+| POST | `/user/follow` | ✅ | Sigue a un usuario |
+| DELETE | `/user/unfollow` | ✅ | Deja de seguir a un usuario |
 | POST | `/user/avatar` | ✅ | Sube foto de perfil (multipart) |
 | PATCH | `/user/update` | ✅ | Actualiza el perfil propio (el email nuevo se confirma por correo) |
 | GET | `/settings/` | ✅ | Configuración del usuario |

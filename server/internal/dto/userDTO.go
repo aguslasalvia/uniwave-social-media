@@ -43,6 +43,11 @@ type UserUpdateDTO struct {
 	OldPassword *string    `json:"oldPassword"`
 }
 
+// FollowDTO identifies the user to follow or unfollow.
+type FollowDTO struct {
+	UserID string `json:"user_id" binding:"required,uuid"`
+}
+
 type UserInfoPostDTO struct {
 	ID       string `json:"id"`
 	Username string `json:"username"`

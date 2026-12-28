@@ -153,6 +153,32 @@ func (uc *UserController) Stats(c *gin.Context) {
 	c.JSON(http.StatusOK, stats)
 }
 
+func (uc *UserController) Follow(c *gin.Context) {
+	var data dto.FollowDTO
+	if err := c.ShouldBindJSON(&data); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Request"})
+		return
+	}
+
+	if handleModelError(c, models.FollowUser(c.Request.Context(), c.GetString("user_id"), data.UserID)) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "user followed"})
+}
+
+func (uc *UserController) Unfollow(c *gin.Context) {
+	var data dto.FollowDTO
+	if err := c.ShouldBindJSON(&data); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Request"})
+		return
+	}
+
+	if handleModelError(c, models.UnfollowUser(c.Request.Context(), c.GetString("user_id"), data.UserID)) {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "user unfollowed"})
+}
+
 // UploadAvatar receives a multipart "avatar" (or "image") file, stores it and
 // updates the user's avatar URL.
 func (uc *UserController) UploadAvatar(c *gin.Context) {

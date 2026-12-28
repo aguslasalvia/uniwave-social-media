@@ -27,10 +27,22 @@ func CreateEvent(ctx context.Context, event *core.Event) error {
 // the ones that mention it in the title, description or location.
 func GetUpcomingEvents(ctx context.Context, search, currentUserID string) ([]dto.EventResponseDTO, error) {
 	text := "concat_ws(' ', events.title, events.description, events.location)"
+	return upcomingEvents(ctx, matchesSearch(text, search), currentUserID)
+}
 
+// GetUserEvents returns the next events the user organizes or is going to.
+func GetUserEvents(ctx context.Context, userID string) ([]dto.EventResponseDTO, error) {
+	own := func(db *gorm.DB) *gorm.DB {
+		return db.Where(`(events.organizer_id = ? OR EXISTS (
+			SELECT 1 FROM event_attendees WHERE event_id = events.id AND user_id = ?))`, userID, userID)
+	}
+	return upcomingEvents(ctx, own, userID)
+}
+
+func upcomingEvents(ctx context.Context, filter func(*gorm.DB) *gorm.DB, currentUserID string) ([]dto.EventResponseDTO, error) {
 	var events []core.Event
 	err := config.DB.WithContext(ctx).
-		Scopes(matchesSearch(text, search)).
+		Scopes(filter).
 		Preload("Organizer").
 		Preload("Organizer.University").
 		Where("events.starts_at > ?", time.Now()).

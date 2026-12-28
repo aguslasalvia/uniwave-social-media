@@ -13,6 +13,7 @@ func EventRouter(router *gin.Engine) {
 	events.Use(middlewares.TokenMiddleware())
 	{
 		events.GET("/upcoming", eventController.GetUpcoming)
+		events.GET("/mine", eventController.GetMine)
 		events.POST("/create", eventController.Create)
 		events.POST("/attend", eventController.Attend)
 		events.DELETE("/leave", eventController.Leave)

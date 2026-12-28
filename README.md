@@ -91,6 +91,8 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | POST | `/comments/create` | ✅ | Crea comentario |
 | GET | `/user/stats` | ✅ | Posts / seguidores / seguidos |
 | GET | `/user/profile?id=` | ✅ | Perfil público de un usuario y si lo seguís |
+| GET | `/user/followers?id=` | ✅ | Quiénes siguen a un usuario (máx. 200) |
+| GET | `/user/following?id=` | ✅ | A quiénes sigue un usuario (máx. 200) |
 | GET | `/user/search?q=` | ✅ | Busca estudiantes por nombre, usuario, carrera o facultad (máx. 30) |
 | GET | `/user/suggested` | ✅ | Hasta 10 estudiantes para seguir |
 | POST | `/user/follow` | ✅ | Sigue a un usuario |
@@ -98,6 +100,7 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | POST | `/user/avatar` | ✅ | Sube foto de perfil (multipart) |
 | PATCH | `/user/update` | ✅ | Actualiza el perfil propio (el email nuevo se confirma por correo) |
 | GET | `/events/upcoming?q=` | ✅ | Próximos eventos, con búsqueda opcional (máx. 50) |
+| GET | `/events/mine` | ✅ | Próximos eventos a los que vas o que organizás |
 | POST | `/events/create` | ✅ | Crea un evento (multipart, imagen opcional) |
 | POST | `/events/attend` | ✅ | Se anota en un evento |
 | DELETE | `/events/leave` | ✅ | Se baja de un evento |

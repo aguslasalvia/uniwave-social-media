@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
@@ -71,11 +72,13 @@ func (uc *UserController) Update(c *gin.Context) {
 	}
 	if userUpdateDTO.University != nil {
 		// The client sends the university name; resolve it to the ID (FK).
-		// If no university matches that name, the current one is kept.
-		if uni, err := models.FindUniversityByName(c.Request.Context(), *userUpdateDTO.University); err == nil {
-			user.UniversityID = uni.ID
-			user.University = uni
+		uni, err := models.FindUniversityByName(c.Request.Context(), *userUpdateDTO.University)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown university"})
+			return
 		}
+		user.UniversityID = uni.ID
+		user.University = uni
 	}
 	if userUpdateDTO.Career != nil {
 		user.Career = *userUpdateDTO.Career
@@ -129,6 +132,9 @@ func (uc *UserController) Update(c *gin.Context) {
 	if pendingEmail != "" {
 		response["pendingEmail"] = pendingEmail
 	}
+	if userUpdateDTO.University != nil {
+		response["theme"] = user.University.Theme
+	}
 	c.JSON(http.StatusOK, response)
 }
 
@@ -167,6 +173,29 @@ func (uc *UserController) Profile(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, profile)
+}
+
+func (uc *UserController) Followers(c *gin.Context) {
+	followList(c, models.GetFollowers)
+}
+
+func (uc *UserController) Following(c *gin.Context) {
+	followList(c, models.GetFollowing)
+}
+
+// followList responds with a list of people of the user in the "id" parameter.
+func followList(c *gin.Context, list func(ctx context.Context, userID, currentUserID string) ([]dto.UserSummaryDTO, error)) {
+	var query dto.UserQueryDTO
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing or invalid 'id' parameter"})
+		return
+	}
+
+	users, err := list(c.Request.Context(), query.ID, c.GetString("user_id"))
+	if handleModelError(c, err) {
+		return
+	}
+	c.JSON(http.StatusOK, users)
 }
 
 // Search finds students by the "q" parameter.

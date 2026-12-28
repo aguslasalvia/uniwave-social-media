@@ -29,6 +29,15 @@ func (ec *EventController) GetUpcoming(c *gin.Context) {
 	c.JSON(http.StatusOK, events)
 }
 
+// GetMine returns the next events the current user organizes or is going to.
+func (ec *EventController) GetMine(c *gin.Context) {
+	events, err := models.GetUserEvents(c.Request.Context(), c.GetString("user_id"))
+	if handleModelError(c, err) {
+		return
+	}
+	c.JSON(http.StatusOK, events)
+}
+
 // Create receives a multipart form with an optional "image" file.
 func (ec *EventController) Create(c *gin.Context) {
 	userID := c.GetString("user_id")

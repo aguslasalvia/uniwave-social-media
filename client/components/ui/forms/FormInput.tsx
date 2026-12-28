@@ -1,7 +1,13 @@
-import { Eye, EyeOff, LucideIcon } from "lucide-react-native";
+import { Check, Eye, EyeOff, LucideIcon } from "lucide-react-native";
 import React, { useState } from "react";
-import { StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
-import { Radius } from "@/constants/Design";
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Fonts, Radius } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
 
 interface FormInputProps {
@@ -15,6 +21,11 @@ interface FormInputProps {
   autoCorrect?: boolean;
   style?: any;
   editable?: boolean;
+  showLabel?: boolean; // keeps the placeholder visible above the value
+  valid?: boolean; // shows a check
+  maxLength?: number;
+  onSubmitEditing?: () => void;
+  onFocusChange?: (focused: boolean) => void;
 }
 
 export function FormInput({
@@ -28,12 +39,23 @@ export function FormInput({
   autoCorrect = false,
   style,
   editable = true,
+  showLabel = false,
+  valid = false,
+  maxLength,
+  onSubmitEditing,
+  onFocusChange,
 }: FormInputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState(false);
   const colors = useColors();
 
+  const handleFocusChange = (isFocused: boolean) => {
+    setFocused(isFocused);
+    onFocusChange?.(isFocused);
+  };
+
   const isPassword = secureTextEntry;
+  const labeled = showLabel && !!value;
   const EyeToggle = showPassword ? Eye : EyeOff;
 
   return (
@@ -52,20 +74,33 @@ export function FormInput({
         color={focused ? colors.tint : colors.textMuted}
         strokeWidth={2}
       />
+      {labeled && (
+        <Text style={[styles.label, { color: colors.textMuted }]}>
+          {placeholder}
+        </Text>
+      )}
       <TextInput
-        style={[styles.input, { color: colors.text }]}
+        style={[
+          styles.input,
+          labeled && styles.labeledInput,
+          { color: colors.text },
+        ]}
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         value={value}
         onChangeText={onChangeText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={() => handleFocusChange(true)}
+        onBlur={() => handleFocusChange(false)}
         secureTextEntry={isPassword ? !showPassword : false}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         autoCorrect={autoCorrect}
         editable={editable}
+        maxLength={maxLength}
+        accessibilityLabel={placeholder}
+        onSubmitEditing={onSubmitEditing}
       />
+      {valid && <Check size={18} color={colors.tint} strokeWidth={3} />}
       {isPassword && (
         <TouchableOpacity
           style={styles.eyeButton}
@@ -96,6 +131,19 @@ const styles = StyleSheet.create({
     height: "100%",
     fontSize: 15,
     fontWeight: "500",
+    // Web: the container already shows the focus
+    outlineStyle: "solid",
+    outlineWidth: 0,
+  },
+  labeledInput: {
+    paddingTop: 16,
+  },
+  label: {
+    position: "absolute",
+    top: 7,
+    left: 47,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
   },
   eyeButton: {
     padding: 4,

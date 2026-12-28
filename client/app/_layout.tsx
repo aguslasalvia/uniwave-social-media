@@ -67,7 +67,7 @@ export default function RootLayout() {
 
         <Stack screenOptions={{ headerShown: false }}>
           {isAuthenticated ? (
-            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
           ) : (
             <Stack.Screen name="index" />
           )}

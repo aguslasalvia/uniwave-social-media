@@ -1,5 +1,5 @@
 import { applyThemedColors } from "@/constants/Colors";
-import { RegisterForm, UserLoginForm } from "@/core/User";
+import { RegisterForm, UserLoginForm, UserProfile } from "@/core/User";
 import { setUserProfile } from "@/hooks/useUserProfile";
 import { storage } from "@/utils/storage";
 import { router } from "expo-router";
@@ -8,7 +8,12 @@ import { getErrorMessage } from "@/utils/errors";
 import { endSession } from "@/utils/session";
 
 export const authService = {
-  async login(form: UserLoginForm) {
+  // onWelcome runs with the university's colors already applied, right before
+  // leaving the login screen.
+  async login(
+    form: UserLoginForm,
+    onWelcome: (user: UserProfile) => Promise<void>,
+  ) {
     try {
       const response = await api.post("/auth/login", {
         email: form.email,
@@ -18,10 +23,12 @@ export const authService = {
       if (response.data.token) {
         let theme = response.data.theme;
         await storage.setItem("token", response.data.token);
-        await setUserProfile(response.data.user);
         await storage.setItem("theme", JSON.stringify(response.data.theme));
 
         applyThemedColors(theme.light, theme.dark);
+        await onWelcome(response.data.user);
+        // Saving the user is what unmounts the login screen
+        await setUserProfile(response.data.user);
         router.replace("/(tabs)/home");
       }
     } catch (error) {

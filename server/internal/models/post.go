@@ -112,11 +112,24 @@ func UnlikePost(ctx context.Context, postID, userID string) error {
 		Delete(&core.Like{}).Error
 }
 
-// GetLatestPosts returns the most recent posts the user can see, already enriched: author,
-// images, the current user's like state and the comment count.
+// GetLatestPosts returns the most recent posts the user can see.
 func GetLatestPosts(ctx context.Context, currentUserID string) ([]dto.PostResponseDTO, error) {
+	return latestPosts(config.DB.WithContext(ctx), currentUserID)
+}
+
+// GetUserPosts returns the author's most recent posts the current user can see.
+func GetUserPosts(ctx context.Context, authorID, currentUserID string) ([]dto.PostResponseDTO, error) {
+	if _, err := FindActiveUser(ctx, authorID); err != nil {
+		return nil, err
+	}
+	return latestPosts(config.DB.WithContext(ctx).Where("posts.author_id = ?", authorID), currentUserID)
+}
+
+// latestPosts runs the query limited to what the user can see and enriches each
+// post: author, images, the current user's like state and the comment count.
+func latestPosts(query *gorm.DB, currentUserID string) ([]dto.PostResponseDTO, error) {
 	var posts []core.Post
-	err := config.DB.WithContext(ctx).
+	err := query.
 		Scopes(visibleTo(currentUserID)).
 		Preload("Author").
 		Preload("Author.University").

@@ -43,6 +43,28 @@ type UserUpdateDTO struct {
 	OldPassword *string    `json:"oldPassword"`
 }
 
+// UserQueryDTO identifies a user in the query string.
+type UserQueryDTO struct {
+	ID string `form:"id" binding:"required,uuid"`
+}
+
+// UserProfileDTO is what any user can see of another one. It must not include
+// private data such as the email, phone or date of birth.
+type UserProfileDTO struct {
+	ID           string `json:"id"`
+	Username     string `json:"username"`
+	FullName     string `json:"fullName"`
+	University   string `json:"university"`
+	Career       string `json:"career"`
+	Avatar       string `json:"avatar"`
+	Posts        int64  `json:"posts"` // only the ones the current user can see
+	Followers    int64  `json:"followers"`
+	Following    int64  `json:"following"`
+	FollowedByMe bool   `json:"followedByMe"`
+	FollowsMe    bool   `json:"followsMe"`
+	IsFriend     bool   `json:"isFriend"` // both follow each other
+}
+
 // FollowDTO identifies the user to follow or unfollow.
 type FollowDTO struct {
 	UserID string `json:"user_id" binding:"required,uuid"`

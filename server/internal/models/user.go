@@ -7,6 +7,8 @@ import (
 
 	"uniwave/internal/config"
 	"uniwave/internal/core"
+	"uniwave/internal/dto"
+	"uniwave/internal/interfaces"
 
 	"gorm.io/gorm"
 )
@@ -106,6 +108,71 @@ func FindUserByID(ctx context.Context, userID string) (*core.User, error) {
 		return nil, err
 	}
 	return &user, nil
+}
+
+// FindActiveUser returns a user by ID with the university preloaded. Accounts
+// pending activation are treated as nonexistent.
+func FindActiveUser(ctx context.Context, userID string) (*core.User, error) {
+	var user core.User
+	err := config.DB.WithContext(ctx).
+		Preload("University").
+		First(&user, "id = ? AND status = ?", userID, true).Error
+
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, &interfaces.HTTPResponse{Code: 404, Message: "User not found"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// GetUserProfile returns a user's public profile as seen by the current user.
+func GetUserProfile(ctx context.Context, userID, currentUserID string) (*dto.UserProfileDTO, error) {
+	user, err := FindActiveUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	profile := dto.UserProfileDTO{
+		ID:       user.ID,
+		Username: user.Username,
+		FullName: user.FullName,
+		Career:   user.Career,
+		Avatar:   user.Avatar,
+	}
+	if user.University != nil {
+		profile.University = user.University.Name
+	}
+
+	db := config.DB.WithContext(ctx)
+	if err := db.Model(&core.Post{}).Scopes(visibleTo(currentUserID)).
+		Where("posts.author_id = ?", userID).Count(&profile.Posts).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Model(&core.Follow{}).Where("following_id = ?", userID).Count(&profile.Followers).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Model(&core.Follow{}).Where("follower_id = ?", userID).Count(&profile.Following).Error; err != nil {
+		return nil, err
+	}
+
+	// At most two rows: one per direction.
+	var follows []core.Follow
+	if err := db.Where("(follower_id = ? AND following_id = ?) OR (follower_id = ? AND following_id = ?)",
+		currentUserID, userID, userID, currentUserID).Find(&follows).Error; err != nil {
+		return nil, err
+	}
+	for _, follow := range follows {
+		if follow.FollowerID == currentUserID {
+			profile.FollowedByMe = true
+		} else {
+			profile.FollowsMe = true
+		}
+	}
+	profile.IsFriend = profile.FollowedByMe && profile.FollowsMe
+
+	return &profile, nil
 }
 
 // FindUserByEmail returns a user by email (regardless of activation status).

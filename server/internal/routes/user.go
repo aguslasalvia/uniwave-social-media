@@ -14,6 +14,7 @@ func UserRouter(router *gin.Engine) {
 	{
 		user.PATCH("/update", userController.Update)
 		user.GET("/stats", userController.Stats)
+		user.GET("/profile", userController.Profile)
 		user.POST("/avatar", userController.UploadAvatar)
 		user.POST("/follow", userController.Follow)
 		user.DELETE("/unfollow", userController.Unfollow)

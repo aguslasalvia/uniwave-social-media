@@ -18,17 +18,8 @@ func FollowUser(ctx context.Context, followerID, followingID string) error {
 		return &interfaces.HTTPResponse{Code: http.StatusBadRequest, Message: "You cannot follow yourself"}
 	}
 
-	// Accounts pending activation are treated as nonexistent.
-	var count int64
-	err := config.DB.WithContext(ctx).
-		Model(&core.User{}).
-		Where("id = ? AND status = ?", followingID, true).
-		Count(&count).Error
-	if err != nil {
+	if _, err := FindActiveUser(ctx, followingID); err != nil {
 		return err
-	}
-	if count == 0 {
-		return &interfaces.HTTPResponse{Code: http.StatusNotFound, Message: "User not found"}
 	}
 
 	follow := core.Follow{FollowerID: followerID, FollowingID: followingID}

@@ -13,6 +13,7 @@ func PostRouter(router *gin.Engine) {
 	posts.Use(middlewares.TokenMiddleware())
 	{
 		posts.GET("/latest", postController.GetLatestPost)
+		posts.GET("/user", postController.GetUserPosts)
 		posts.POST("/create", postController.CreatePost)
 		posts.POST("/like", postController.LikePost)
 		posts.PUT("/update", postController.UpdatePost)

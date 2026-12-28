@@ -153,6 +153,21 @@ func (uc *UserController) Stats(c *gin.Context) {
 	c.JSON(http.StatusOK, stats)
 }
 
+// Profile returns the public profile of any user.
+func (uc *UserController) Profile(c *gin.Context) {
+	var query dto.UserQueryDTO
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing or invalid 'id' parameter"})
+		return
+	}
+
+	profile, err := models.GetUserProfile(c.Request.Context(), query.ID, c.GetString("user_id"))
+	if handleModelError(c, err) {
+		return
+	}
+	c.JSON(http.StatusOK, profile)
+}
+
 func (uc *UserController) Follow(c *gin.Context) {
 	var data dto.FollowDTO
 	if err := c.ShouldBindJSON(&data); err != nil {

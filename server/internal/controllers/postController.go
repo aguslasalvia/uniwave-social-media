@@ -166,3 +166,18 @@ func (pc *PostController) GetLatestPost(c *gin.Context) {
 
 	c.JSON(http.StatusOK, posts)
 }
+
+// GetUserPosts returns the latest posts of one user.
+func (pc *PostController) GetUserPosts(c *gin.Context) {
+	var query dto.UserQueryDTO
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing or invalid 'id' parameter"})
+		return
+	}
+
+	posts, err := models.GetUserPosts(c.Request.Context(), query.ID, c.GetString("user_id"))
+	if handleModelError(c, err) {
+		return
+	}
+	c.JSON(http.StatusOK, posts)
+}

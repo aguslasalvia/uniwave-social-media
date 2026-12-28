@@ -81,6 +81,7 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | POST | `/auth/resend-activation` | — | Reenvía el correo de activación (máx. 1 por minuto por cuenta) |
 | POST | `/auth/login` | — | Login, devuelve JWT + tema (máx. 5 intentos fallidos cada 15 minutos) |
 | GET | `/posts/latest` | ✅ | Feed con autor, likes y nº de comentarios |
+| GET | `/posts/user?id=` | ✅ | Últimos posts de un usuario |
 | POST | `/posts/create` | ✅ | Crea post (JSON o multipart con imágenes) |
 | POST | `/posts/like` | ✅ | Da like |
 | DELETE | `/posts/dislike` | ✅ | Quita like |
@@ -89,6 +90,7 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | GET | `/comments/?postId=` | ✅ | Lista comentarios de un post |
 | POST | `/comments/create` | ✅ | Crea comentario |
 | GET | `/user/stats` | ✅ | Posts / seguidores / seguidos |
+| GET | `/user/profile?id=` | ✅ | Perfil público de un usuario y si lo seguís |
 | POST | `/user/follow` | ✅ | Sigue a un usuario |
 | DELETE | `/user/unfollow` | ✅ | Deja de seguir a un usuario |
 | POST | `/user/avatar` | ✅ | Sube foto de perfil (multipart) |

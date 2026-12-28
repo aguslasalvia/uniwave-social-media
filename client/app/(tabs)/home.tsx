@@ -21,10 +21,11 @@ import { Fonts, SHADOW_OFFSET, hardShadow } from "@/constants/Design";
 import { Post } from "@/core/Post";
 import { postService } from "@/services/postService";
 import { useColors } from "@/hooks/useColors";
+import { usePostList } from "@/hooks/usePostList";
 import { useUserProfile } from "@/hooks/useUserProfile";
 
-// Fallback feed for development: shown when the API has no posts (or is
-// unreachable) so the UI can be previewed with realistic content.
+// Sample posts for development only: shown after the last real one (or when the
+// API is unreachable) so the UI can be previewed with realistic content.
 // Photos/avatars are seeded Lorem Picsum placeholders.
 const mockUser = (
   id: number,
@@ -59,6 +60,7 @@ const mockPost = (
   likesCount: likes,
   likedByMe: false,
   comments,
+  cursor: "",
 });
 
 const mockPosts: Post[] = [
@@ -111,65 +113,39 @@ const mockPosts: Post[] = [
 
 export default function HomeScreen() {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
-  const [postsData, setPostsData] = useState<Post[]>([]);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const colors = useColors();
   const profile = useUserProfile();
   const insets = useSafeAreaInsets();
 
-  const fetchPosts = useCallback(async () => {
-    try {
-      const data = await postService.fetchPosts();
-      // In development the mock posts are appended after the real ones so
-      // photo cards are always visible even if the API only has text posts.
-      setPostsData(__DEV__ ? [...data, ...mockPosts] : data);
-    } catch {
-      setPostsData(mockPosts);
-    }
-  }, []);
+  const { posts, loading, hasMore, refresh, loadMore, toggleLike } =
+    usePostList(postService.fetchPosts);
+
+  const postsData =
+    __DEV__ && !loading && !hasMore ? [...posts, ...mockPosts] : posts;
 
   useEffect(() => {
-    fetchPosts();
-  }, [fetchPosts]);
+    refresh();
+  }, [refresh]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await fetchPosts();
+      await refresh();
     } finally {
       setRefreshing(false);
     }
-  }, [fetchPosts]);
+  }, [refresh]);
 
   const handlePostPress = (post: any) => {
     console.log("Post pressed:", post.id);
   };
 
-  const handleLike = async (post: Post) => {
-    const liked = post.likedByMe;
-
-    // Optimistic update
-    setPostsData((prev) =>
-      prev.map((p) =>
-        p.id === post.id
-          ? {
-              ...p,
-              likedByMe: !liked,
-              likesCount: p.likesCount + (liked ? -1 : 1),
-            }
-          : p,
-      ),
-    );
-
-    try {
-      if (liked) {
-        await postService.unlikePost(post.id);
-      } else {
-        await postService.likePost(post.id);
-      }
-    } catch {
-      // Revert on failure
-      setPostsData((prev) => prev.map((p) => (p.id === post.id ? post : p)));
+  const handleAuthorPress = (authorId: string) => {
+    if (authorId === profile?.id) {
+      router.push("/(tabs)/profile");
+    } else {
+      router.push({ pathname: "/user/[id]", params: { id: authorId } });
     }
   };
 
@@ -181,7 +157,7 @@ export default function HomeScreen() {
     try {
       await postService.createPost(postData);
       // Refresh the feed so the new post appears
-      await fetchPosts();
+      await refresh();
     } catch (error) {
       console.error("Error creating post:", error);
     }
@@ -242,7 +218,8 @@ export default function HomeScreen() {
               image={item.imageUrl}
               createdAt={item.createdAt}
               onPress={() => handlePostPress(item)}
-              onLike={() => handleLike(item)}
+              onAuthorPress={() => handleAuthorPress(item.user.id)}
+              onLike={() => toggleLike(item)}
               onShare={() => handleShare(item.id)}
             />
           )}
@@ -252,6 +229,8 @@ export default function HomeScreen() {
               style={[styles.separator, { backgroundColor: colors.border }]}
             />
           )}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.postsList}
           refreshControl={
@@ -264,26 +243,28 @@ export default function HomeScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <View
-                style={[
-                  styles.emptyStateIcon,
-                  { backgroundColor: withAlpha(colors.tint, 0.12) },
-                ]}
-              >
-                <Waves size={32} color={colors.tint} strokeWidth={2} />
+            loading ? null : (
+              <View style={styles.emptyState}>
+                <View
+                  style={[
+                    styles.emptyStateIcon,
+                    { backgroundColor: withAlpha(colors.tint, 0.12) },
+                  ]}
+                >
+                  <Waves size={32} color={colors.tint} strokeWidth={2} />
+                </View>
+                <ThemedText
+                  style={[styles.emptyStateTitle, { color: colors.text }]}
+                >
+                  Todavía no hay publicaciones
+                </ThemedText>
+                <ThemedText
+                  style={[styles.emptyStateSubtitle, { color: colors.textMuted }]}
+                >
+                  Sé el primero en compartir algo con tu comunidad
+                </ThemedText>
               </View>
-              <ThemedText
-                style={[styles.emptyStateTitle, { color: colors.text }]}
-              >
-                Todavía no hay publicaciones
-              </ThemedText>
-              <ThemedText
-                style={[styles.emptyStateSubtitle, { color: colors.textMuted }]}
-              >
-                Sé el primero en compartir algo con tu comunidad
-              </ThemedText>
-            </View>
+            )
           }
         />
 

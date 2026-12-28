@@ -1,18 +1,15 @@
+import { useFocusEffect } from "expo-router";
 import {
   CalendarDays,
-  Heart,
   LogOut,
-  LucideIcon,
   Settings,
   Share2,
   Users,
   Waves,
 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Alert,
-  FlatList,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,33 +20,19 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   EditProfileModal,
+  EmptyState,
   GhostButton,
-  SectionLabel,
-  Stamp,
+  PostCard,
+  ProfileCard,
 } from "@/components";
 import { withAlpha } from "@/constants/Colors";
-import { Fonts, Radius, hardShadow } from "@/constants/Design";
+import { Fonts, Radius } from "@/constants/Design";
 import { authService } from "@/services/authService";
+import { postService } from "@/services/postService";
 import { userService } from "@/services/userService";
 import { useColors } from "@/hooks/useColors";
+import { usePostList } from "@/hooks/usePostList";
 import { useUserProfile } from "@/hooks/useUserProfile";
-
-// Mock data for the posts grid; placeholder photos from Lorem Picsum
-// (seeded so every reload shows the same image per post).
-const posts = [
-  { id: 1, likes: 156, caption: "Nueva exposición en el Museo del Prado" },
-  { id: 2, likes: 89, caption: "Fotografía urbana en Madrid" },
-  { id: 3, likes: 234, caption: "Teatro clásico en la universidad" },
-  { id: 4, likes: 67, caption: "Visita al Louvre en París" },
-  { id: 5, likes: 123, caption: "Investigación sobre Velázquez" },
-  { id: 6, likes: 198, caption: "Mi proyecto de tesis" },
-  { id: 7, likes: 145, caption: "Viaje de estudios a Florencia" },
-  { id: 8, likes: 78, caption: "Nuevo libro sobre arte barroco" },
-  { id: 9, likes: 112, caption: "Documental sobre restauración" },
-].map((post) => ({
-  ...post,
-  image: `https://picsum.photos/seed/uniwave-${post.id}/300/300`,
-}));
 
 const profileTabs: { key: string; label: string }[] = [
   { key: "posts", label: "Posts" },
@@ -69,18 +52,32 @@ export default function ProfileScreen() {
   const colors = useColors();
   const userProfile = useUserProfile();
 
-  useEffect(() => {
-    const loadStats = async () => {
-      try {
+  const userId = userProfile?.id;
+  const fetchPage = useCallback(
+    async (before?: string) =>
+      userId ? postService.fetchUserPosts(userId, before) : [],
+    [userId],
+  );
+  const {
+    posts,
+    loading: postsLoading,
+    hasMore,
+    refresh,
+    loadMore,
+    toggleLike,
+  } = usePostList(fetchPage);
+
+  // The tab stays mounted, so reload on focus to reflect new posts and follows.
+  useFocusEffect(
+    useCallback(() => {
+      const loadStats = async () => {
         setUserStats(await userService.getUserStats());
-      } catch (error) {
-        console.error("Error loading user stats:", error);
-      } finally {
         setLoading(false);
-      }
-    };
-    loadStats();
-  }, []);
+      };
+      loadStats();
+      refresh();
+    }, [refresh]),
+  );
 
   const handleOpenEditModal = () => {
     if (userProfile) {
@@ -98,49 +95,6 @@ export default function ProfileScreen() {
       },
     ]);
   };
-
-  const renderPost = ({ item }: { item: (typeof posts)[number] }) => (
-    <TouchableOpacity style={styles.postGridItem}>
-      <View
-        style={[styles.postContent, { backgroundColor: colors.surfaceMuted }]}
-      >
-        <Image source={{ uri: item.image }} style={styles.postImage} />
-        <View style={styles.postOverlay}>
-          <View style={styles.postStats}>
-            <Heart size={12} color="#ffffff" fill="#ffffff" />
-            <Text style={styles.postStatsText}>{item.likes}</Text>
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
-
-  const EmptyState = ({
-    icon: Icon,
-    title,
-    subtitle,
-  }: {
-    icon: LucideIcon;
-    title: string;
-    subtitle: string;
-  }) => (
-    <View style={styles.emptyState}>
-      <Icon size={30} color={colors.textMuted} strokeWidth={1.6} />
-      <Text style={[styles.emptyStateTitle, { color: colors.text }]}>
-        {title}
-      </Text>
-      <Text style={[styles.emptyStateSubtitle, { color: colors.textMuted }]}>
-        {subtitle}
-      </Text>
-    </View>
-  );
-
-  const Stat = ({ value, label }: { value: number; label: string }) => (
-    <Text style={[styles.statText, { color: colors.textMuted }]}>
-      <Text style={[styles.statNumber, { color: colors.text }]}>{value}</Text>
-      {` ${label}`}
-    </Text>
-  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -184,104 +138,16 @@ export default function ProfileScreen() {
               style={styles.content}
               showsVerticalScrollIndicator={false}
             >
-              {/* Student-ID card: the landing's print language applied
-                  to the profile — surface card with tinted border, the
-                  signature hard shadow, a rotated university stamp and
-                  a faint wave watermark, like a campus credential. */}
-              <View
-                style={[
-                  styles.idCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: withAlpha(colors.tint, 0.25),
-                    boxShadow: hardShadow(withAlpha(colors.tint, 0.4)),
-                  },
-                ]}
-              >
-                <Waves
-                  size={120}
-                  color={colors.tint}
-                  strokeWidth={1.3}
-                  style={styles.idWatermark}
-                />
-
-                <SectionLabel style={styles.idLabel}>
-                  UniWave · Estudiante
-                </SectionLabel>
-
-                <View style={styles.idBody}>
-                  <View
-                    style={[
-                      styles.avatarRing,
-                      {
-                        borderColor: withAlpha(colors.tint, 0.5),
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                  >
-                    {userProfile?.avatar ? (
-                      <Image
-                        source={{ uri: userProfile.avatar }}
-                        style={styles.avatar}
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.avatar,
-                          styles.avatarFallback,
-                          { backgroundColor: withAlpha(colors.tint, 0.14) },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.avatarInitial, { color: colors.tint }]}
-                        >
-                          {(userProfile?.fullName || "U")
-                            .charAt(0)
-                            .toUpperCase()}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.profileInfo}>
-                    <Text style={[styles.profileName, { color: colors.text }]}>
-                      {userProfile ? userProfile.fullName : "Cargando..."}
-                    </Text>
-                    <Text style={[styles.profileHandle, { color: colors.tint }]}>
-                      {userProfile ? `@${userProfile.username}` : "@usuario"}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.profileDetail,
-                        { color: colors.textMuted },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {userProfile ? userProfile.career : "Carrera"}
-                    </Text>
-                  </View>
-                </View>
-
-                <Stamp style={styles.idStamp}>
-                  {userProfile ? userProfile.university : "Universidad"}
-                </Stamp>
-
-                <View
-                  style={[styles.idDivider, { backgroundColor: colors.border }]}
-                />
-
-                <View style={styles.statsRow}>
-                  <Stat value={userStats.posts} label="posts" />
-                  <Text style={[styles.statDot, { color: colors.textMuted }]}>
-                    ·
-                  </Text>
-                  <Stat value={userStats.followers} label="seguidores" />
-                  <Text style={[styles.statDot, { color: colors.textMuted }]}>
-                    ·
-                  </Text>
-                  <Stat value={userStats.following} label="siguiendo" />
-                </View>
-              </View>
+              <ProfileCard
+                fullName={userProfile?.fullName ?? "Cargando..."}
+                username={userProfile?.username ?? "usuario"}
+                career={userProfile?.career ?? "Carrera"}
+                university={userProfile?.university ?? "Universidad"}
+                avatar={userProfile?.avatar}
+                posts={userStats.posts}
+                followers={userStats.followers}
+                following={userStats.following}
+              />
 
               {/* Actions */}
               <View style={styles.actionButtons}>
@@ -339,17 +205,44 @@ export default function ProfileScreen() {
                 })}
               </View>
 
-              {/* Posts grid */}
               {activeTab === "posts" && (
-                <View style={styles.postsGrid}>
-                  <FlatList
-                    data={posts as any[]}
-                    renderItem={renderPost}
-                    keyExtractor={(item) => item.id.toString()}
-                    numColumns={3}
-                    scrollEnabled={false}
-                    columnWrapperStyle={styles.postRow}
-                  />
+                <View style={styles.posts}>
+                  {posts.map((post, index) => (
+                    <React.Fragment key={post.id}>
+                      {index > 0 && (
+                        <View
+                          style={[
+                            styles.separator,
+                            { backgroundColor: colors.border },
+                          ]}
+                        />
+                      )}
+                      <PostCard
+                        user={post.user}
+                        content={post.content}
+                        likesCount={post.likesCount}
+                        comments={post.comments}
+                        likedByMe={post.likedByMe}
+                        image={post.imageUrl}
+                        createdAt={post.createdAt}
+                        onLike={() => toggleLike(post)}
+                      />
+                    </React.Fragment>
+                  ))}
+                  {hasMore && (
+                    <GhostButton
+                      title="Ver más"
+                      onPress={loadMore}
+                      style={styles.loadMore}
+                    />
+                  )}
+                  {!postsLoading && posts.length === 0 && (
+                    <EmptyState
+                      icon={Waves}
+                      title="Todavía no publicaste nada"
+                      subtitle="Tus publicaciones van a aparecer acá"
+                    />
+                  )}
                 </View>
               )}
 
@@ -398,6 +291,15 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  posts: {
+    paddingHorizontal: 20,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+  },
+  loadMore: {
+    marginTop: 12,
+  },
   container: {
     flex: 1,
   },
@@ -429,90 +331,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-  },
-  idCard: {
-    marginHorizontal: 20,
-    marginBottom: 20,
-    padding: 18,
-    borderWidth: 1.5,
-    borderRadius: Radius.card,
-    overflow: "hidden",
-  },
-  idWatermark: {
-    position: "absolute",
-    right: -16,
-    bottom: -22,
-    opacity: 0.08,
-    transform: [{ rotate: "-8deg" }],
-  },
-  idLabel: {
-    fontSize: 10,
-    marginBottom: 14,
-  },
-  idBody: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  idStamp: {
-    alignSelf: "flex-start",
-    marginBottom: 16,
-  },
-  idDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginBottom: 12,
-  },
-  avatarRing: {
-    borderWidth: 2,
-    borderRadius: 42,
-    padding: 2,
-    marginRight: 14,
-  },
-  avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-  },
-  avatarFallback: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  avatarInitial: {
-    fontSize: 34,
-    fontWeight: "800",
-  },
-  profileInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  profileName: {
-    fontFamily: Fonts.displayHeavy,
-    fontSize: 21,
-    letterSpacing: -0.4,
-  },
-  // The @handle reads as a code identifier, so it gets the mono face
-  // (like emails and labels on the landing page).
-  profileHandle: {
-    fontFamily: Fonts.mono,
-    fontSize: 12.5,
-  },
-  profileDetail: {
-    fontSize: 13.5,
-  },
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  statText: {
-    fontSize: 13.5,
-  },
-  statNumber: {
-    fontFamily: Fonts.display,
-    fontSize: 14,
-  },
-  statDot: {
-    fontSize: 13.5,
   },
   actionButtons: {
     flexDirection: "row",
@@ -555,61 +373,6 @@ const styles = StyleSheet.create({
     bottom: -1,
     borderRadius: 3,
     transform: [{ skewX: "-10deg" }, { rotate: "-0.8deg" }],
-  },
-  postsGrid: {
-    paddingHorizontal: 20,
-  },
-  postRow: {
-    gap: 4,
-    marginBottom: 4,
-  },
-  postGridItem: {
-    flex: 1,
-    aspectRatio: 1,
-  },
-  postContent: {
-    flex: 1,
-    borderRadius: 10,
-    overflow: "hidden",
-  },
-  postImage: {
-    width: "100%",
-    height: "100%",
-  },
-  postOverlay: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-  },
-  postStats: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  postStatsText: {
-    color: "#ffffff",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  emptyState: {
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 48,
-    paddingHorizontal: 32,
-  },
-  emptyStateTitle: {
-    fontFamily: Fonts.display,
-    fontSize: 16,
-    marginTop: 8,
-  },
-  emptyStateSubtitle: {
-    fontSize: 13.5,
-    textAlign: "center",
-    lineHeight: 19,
   },
   bottomPadding: {
     height: 130,

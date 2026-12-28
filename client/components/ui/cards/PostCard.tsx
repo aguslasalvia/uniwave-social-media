@@ -24,6 +24,7 @@ interface PostCardProps {
   image?: string[];
   createdAt?: number;
   onPress?: () => void;
+  onAuthorPress?: () => void;
   onLike?: () => void;
   onComment?: () => void;
   onShare?: () => void;
@@ -38,6 +39,7 @@ export function PostCard({
   image,
   createdAt,
   onPress,
+  onAuthorPress,
   onLike,
   onComment,
   onShare,
@@ -56,43 +58,50 @@ export function PostCard({
     >
       {/* Header */}
       <View style={styles.header}>
-        <View
-          style={[
-            styles.avatar,
-            { backgroundColor: withAlpha(colors.tint, 0.14) },
-          ]}
+        <TouchableOpacity
+          style={styles.author}
+          onPress={onAuthorPress}
+          disabled={!onAuthorPress}
+          accessibilityLabel={`Ver el perfil de ${displayName}`}
         >
-          {user?.avatar ? (
-            <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
-          ) : (
-            <ThemedText style={[styles.avatarText, { color: colors.tint }]}>
-              {displayName.charAt(0).toUpperCase()}
-            </ThemedText>
-          )}
-        </View>
-        <View style={styles.userDetails}>
-          <View style={styles.nameRow}>
-            <ThemedText
-              style={[styles.userName, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {displayName}
-            </ThemedText>
-            {createdAt != null && (
-              <ThemedText style={[styles.timestamp, { color: colors.textMuted }]}>
-                · {timeAgo(createdAt)}
+          <View
+            style={[
+              styles.avatar,
+              { backgroundColor: withAlpha(colors.tint, 0.14) },
+            ]}
+          >
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
+            ) : (
+              <ThemedText style={[styles.avatarText, { color: colors.tint }]}>
+                {displayName.charAt(0).toUpperCase()}
               </ThemedText>
             )}
           </View>
-          {!!user?.university && (
-            <ThemedText
-              style={[styles.university, { color: colors.textMuted }]}
-              numberOfLines={1}
-            >
-              {user.university}
-            </ThemedText>
-          )}
-        </View>
+          <View style={styles.userDetails}>
+            <View style={styles.nameRow}>
+              <ThemedText
+                style={[styles.userName, { color: colors.text }]}
+                numberOfLines={1}
+              >
+                {displayName}
+              </ThemedText>
+              {createdAt != null && (
+                <ThemedText style={[styles.timestamp, { color: colors.textMuted }]}>
+                  · {timeAgo(createdAt)}
+                </ThemedText>
+              )}
+            </View>
+            {!!user?.university && (
+              <ThemedText
+                style={[styles.university, { color: colors.textMuted }]}
+                numberOfLines={1}
+              >
+                {user.university}
+              </ThemedText>
+            )}
+          </View>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.moreButton}>
           <Ellipsis size={18} color={colors.textMuted} strokeWidth={2} />
         </TouchableOpacity>
@@ -167,6 +176,11 @@ export function PostCard({
 }
 
 const styles = StyleSheet.create({
+  author: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   container: {
     paddingVertical: 16,
   },

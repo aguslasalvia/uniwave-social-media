@@ -16,6 +16,7 @@ export interface Post {
   likesCount: number;
   likedByMe: boolean;
   comments: number;
+  cursor: string; // position in the list, used to ask for the next page
 }
 
 export interface CreatePostForm {

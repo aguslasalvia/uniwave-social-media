@@ -1,8 +1,20 @@
+import { Post } from "@/core/Post";
 import api from "@/utils/api";
 
+// Posts per page returned by the API. A shorter page is the last one.
+export const POSTS_PAGE_SIZE = 20;
+
 export const postService = {
-  fetchPosts: async () => {
-    const response = await api.get("/posts/latest");
+  // Pass the cursor of the last post received to get the next page.
+  fetchPosts: async (before?: string): Promise<Post[]> => {
+    const response = await api.get("/posts/latest", { params: { before } });
+    return response.data ?? [];
+  },
+
+  fetchUserPosts: async (userId: string, before?: string): Promise<Post[]> => {
+    const response = await api.get("/posts/user", {
+      params: { id: userId, before },
+    });
     return response.data ?? [];
   },
 

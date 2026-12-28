@@ -63,6 +63,22 @@ export interface UserProfile {
   avatar?: string;
 }
 
+// What the API shows of any user (never the email, phone or date of birth).
+export interface PublicProfile {
+  id: string;
+  username: string;
+  fullName: string;
+  university: string;
+  career: string;
+  avatar: string;
+  posts: number;
+  followers: number;
+  following: number;
+  followedByMe: boolean;
+  followsMe: boolean;
+  isFriend: boolean;
+}
+
 export interface UserPostInfo {
   id: string;
   username: string;

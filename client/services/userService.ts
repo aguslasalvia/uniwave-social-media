@@ -1,4 +1,4 @@
-import { UserProfile } from "@/core/User";
+import { PublicProfile, UserProfile } from "@/core/User";
 import { setUserProfile } from "@/hooks/useUserProfile";
 import api from "@/utils/api";
 import { storage } from "@/utils/storage";
@@ -50,6 +50,19 @@ export const userService = {
       console.error("Error getting user stats:", err);
     }
     return { posts: 0, followers: 0, following: 0 };
+  },
+
+  async getPublicProfile(userId: string): Promise<PublicProfile> {
+    const response = await api.get("/user/profile", { params: { id: userId } });
+    return response.data;
+  },
+
+  async follow(userId: string) {
+    await api.post("/user/follow", { user_id: userId });
+  },
+
+  async unfollow(userId: string) {
+    await api.delete("/user/unfollow", { data: { user_id: userId } });
   },
 
   async uploadAvatar(uri: string): Promise<string | null> {

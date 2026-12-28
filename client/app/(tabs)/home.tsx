@@ -1,59 +1,85 @@
-import { router } from "expo-router";
-import { Bell, Plus, Waves } from "lucide-react-native";
-import React, { useCallback, useEffect, useState } from "react";
+import { useScrollToTop } from "@react-navigation/native";
+import { router, useLocalSearchParams } from "expo-router";
+import { Waves } from "lucide-react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
-  Pressable,
   RefreshControl,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   CommentsModal,
-  CreatePostModal,
+  EmptyState,
   PostCard,
-  ThemedText,
+  PostOptionsModal,
+  SkeletonPost,
 } from "@/components";
-import { withAlpha } from "@/constants/Colors";
-import { Fonts, SHADOW_OFFSET, hardShadow } from "@/constants/Design";
-import { postService } from "@/services/postService";
+import { Fonts } from "@/constants/Design";
+import { Post } from "@/core/Post";
 import { useColors } from "@/hooks/useColors";
 import { usePostList } from "@/hooks/usePostList";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { postService } from "@/services/postService";
+
+const isShortNote = (post?: Post) =>
+  !!post && !post.imageUrl?.length && post.content.length <= 80;
+
+/** Pairs short notes that come one after the other, keeping the order. */
+const toRows = (posts: Post[]) => {
+  const rows: Post[][] = [];
+  for (let i = 0; i < posts.length; i++) {
+    if (isShortNote(posts[i]) && isShortNote(posts[i + 1])) {
+      rows.push([posts[i], posts[++i]]);
+    } else {
+      rows.push([posts[i]]);
+    }
+  }
+  return rows;
+};
 
 export default function HomeScreen() {
-  const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
+  // Changes every time the user publishes from the tab bar
+  const { published } = useLocalSearchParams<{ published?: string }>();
   const colors = useColors();
-  const profile = useUserProfile();
   const insets = useSafeAreaInsets();
-
-  const { posts, loading, refresh, loadMore, toggleLike, countNewComment } =
-    usePostList(postService.fetchPosts);
+  const profile = useUserProfile();
+  const list = useRef<FlatList<Post[]>>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const [optionsPost, setOptionsPost] = useState<Post | null>(null);
+  const {
+    posts,
+    loading,
+    hasMore,
+    refresh,
+    loadMore,
+    toggleLike,
+    countNewComment,
+    replacePost,
+    removePost,
+  } = usePostList(postService.fetchPosts);
+
+  const rows = useMemo(() => toRows(posts), [posts]);
+
+  // Tapping the tab again goes back to the top
+  useScrollToTop(list);
 
   useEffect(() => {
     refresh();
-  }, [refresh]);
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [published, refresh]);
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = async () => {
     setRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [refresh]);
-
-  const handlePostPress = (post: any) => {
-    console.log("Post pressed:", post.id);
+    await refresh();
+    setRefreshing(false);
   };
 
   const handleAuthorPress = (authorId: string) => {
@@ -64,155 +90,98 @@ export default function HomeScreen() {
     }
   };
 
-  const handleShare = (postId: string) => {
-    console.log("Share pressed for post:", postId);
-  };
-
-  const handleCreatePostSubmit = async (postData: FormData) => {
-    await postService.createPost(postData);
-    // Refresh the feed so the new post appears
-    await refresh();
-  };
+  const name = profile?.fullName ?? "";
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => router.push("/(tabs)/profile")}
-            accessibilityLabel="Ir a mi perfil"
-          >
-            {profile?.avatar ? (
-              <Image
-                source={{ uri: profile.avatar }}
-                style={[styles.headerAvatar, { borderColor: colors.border }]}
-              />
-            ) : (
-              <View
-                style={[
-                  styles.headerAvatar,
-                  styles.headerAvatarFallback,
-                  {
-                    backgroundColor: withAlpha(colors.tint, 0.14),
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <ThemedText
-                  style={[styles.headerAvatarInitial, { color: colors.tint }]}
-                >
-                  {(profile?.fullName || "U").charAt(0).toUpperCase()}
-                </ThemedText>
-              </View>
-            )}
-          </TouchableOpacity>
-          <ThemedText style={styles.wordmark}>UniWave</ThemedText>
-          <TouchableOpacity
-            style={styles.headerButton}
-            accessibilityLabel="Notificaciones"
-          >
-            <Bell size={22} color={colors.textMuted} strokeWidth={1.8} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Feed */}
-        <FlatList
-          data={posts}
-          renderItem={({ item }) => (
-            <PostCard
-              user={item.user}
-              content={item.content}
-              likesCount={item.likesCount}
-              comments={item.comments}
-              likedByMe={item.likedByMe}
-              image={item.imageUrl}
-              createdAt={item.createdAt}
-              onPress={() => handlePostPress(item)}
-              onAuthorPress={() => handleAuthorPress(item.user.id)}
-              onLike={() => toggleLike(item)}
-              onComment={() => setCommentsPostId(item.id)}
-              onShare={() => handleShare(item.id)}
-            />
-          )}
-          keyExtractor={(item) => item.id.toString()}
-          ItemSeparatorComponent={() => (
-            <View
-              style={[styles.separator, { backgroundColor: colors.border }]}
-            />
-          )}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.postsList}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor={colors.tint}
-              colors={[colors.tint]}
-              progressBackgroundColor={colors.surface}
-            />
-          }
-          ListEmptyComponent={
-            loading ? null : (
-              <View style={styles.emptyState}>
-                <View
-                  style={[
-                    styles.emptyStateIcon,
-                    { backgroundColor: withAlpha(colors.tint, 0.12) },
-                  ]}
-                >
-                  <Waves size={32} color={colors.tint} strokeWidth={2} />
-                </View>
-                <ThemedText
-                  style={[styles.emptyStateTitle, { color: colors.text }]}
-                >
-                  Todavía no hay publicaciones
-                </ThemedText>
-                <ThemedText
-                  style={[styles.emptyStateSubtitle, { color: colors.textMuted }]}
-                >
-                  Sé el primero en compartir algo con tu comunidad
-                </ThemedText>
-              </View>
-            )
-          }
-        />
-
-        {/* Create post */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.fab,
-            {
-              backgroundColor: colors.text,
-              boxShadow: hardShadow(colors.tint, pressed ? 0 : SHADOW_OFFSET),
-              transform: pressed
-                ? [{ translateX: SHADOW_OFFSET }, { translateY: SHADOW_OFFSET }]
-                : [],
-              // Sit 14px above the nav bubble (dock bottom + bubble height).
-              bottom: Math.max(insets.bottom, 16) + 16 + 56 + 14,
-            },
-          ]}
-          onPress={() => setShowCreateModal(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Crear publicación"
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <Text style={[styles.wordmark, { color: colors.text }]}>
+          UniWave
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.push("/(tabs)/profile")}
+          accessibilityLabel="Ir a mi perfil"
+          style={[styles.avatar, { backgroundColor: colors.surface }]}
         >
-          <Plus size={26} color={colors.background} strokeWidth={2.4} />
-        </Pressable>
+          {profile?.avatar ? (
+            <Image source={{ uri: profile.avatar }} style={styles.avatarImage} />
+          ) : (
+            <Text style={[styles.initial, { color: colors.tint }]}>
+              {name.charAt(0).toUpperCase()}
+            </Text>
+          )}
+        </TouchableOpacity>
+      </View>
 
-        <CommentsModal
-          postId={commentsPostId}
-          onClose={() => setCommentsPostId(null)}
-          onCommentAdded={countNewComment}
-        />
+      <FlatList
+        ref={list}
+        data={rows}
+        keyExtractor={(row) => row[0].id}
+        renderItem={({ item: row }) => (
+          <View style={styles.row}>
+            {row.map((post) => (
+              <View key={post.id} style={styles.cell}>
+                <PostCard
+                  post={post}
+                  compact={row.length > 1}
+                  onAuthorPress={() => handleAuthorPress(post.user.id)}
+                  onLike={() => toggleLike(post)}
+                  onComment={() => setCommentsPostId(post.id)}
+                  onMore={
+                    post.privacy === "public" || post.user.id === profile?.id
+                      ? () => setOptionsPost(post)
+                      : undefined
+                  }
+                />
+              </View>
+            ))}
+          </View>
+        )}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.posts}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.tint}
+            colors={[colors.tint]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
+        ListFooterComponent={
+          hasMore ? (
+            <ActivityIndicator style={styles.loadingMore} color={colors.tint} />
+          ) : null
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.skeletons}>
+              <SkeletonPost />
+              <SkeletonPost withImage />
+            </View>
+          ) : (
+            <EmptyState
+              icon={Waves}
+              title="Todavía no hay publicaciones"
+              subtitle="Sé el primero en compartir algo con tu comunidad"
+            />
+          )
+        }
+      />
 
-        <CreatePostModal
-          visible={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
-          onCreate={handleCreatePostSubmit}
-        />
-      </SafeAreaView>
+      <CommentsModal
+        postId={commentsPostId}
+        onClose={() => setCommentsPostId(null)}
+        onCommentAdded={countNewComment}
+      />
+      <PostOptionsModal
+        post={optionsPost}
+        onClose={() => setOptionsPost(null)}
+        onUpdated={replacePost}
+        onDeleted={removePost}
+      />
     </View>
   );
 }
@@ -221,82 +190,52 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  safeArea: {
-    flex: 1,
-  },
   header: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "center",
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14,
-  },
-  headerAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  headerAvatarFallback: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerAvatarInitial: {
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  headerButton: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
+    paddingBottom: 12,
   },
   wordmark: {
     fontFamily: Fonts.displayHeavy,
-    fontSize: 18,
-    letterSpacing: -0.4,
+    fontSize: 25,
+    letterSpacing: -0.9,
   },
-  postsList: {
-    paddingHorizontal: 20,
-    paddingBottom: 150,
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarImage: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  initial: {
+    fontFamily: Fonts.displayHeavy,
+    fontSize: 16,
+  },
+  posts: {
     flexGrow: 1,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 24,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
+  row: {
+    flexDirection: "row",
+    gap: 12,
   },
-  emptyState: {
+  cell: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 80,
-    paddingHorizontal: 32,
   },
-  emptyStateIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 18,
+  skeletons: {
+    gap: 12,
   },
-  emptyStateTitle: {
-    fontFamily: Fonts.display,
-    fontSize: 17,
-    marginBottom: 6,
-  },
-  emptyStateSubtitle: {
-    fontSize: 14,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  fab: {
-    position: "absolute",
-    right: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: "center",
-    alignItems: "center",
+  loadingMore: {
+    paddingVertical: 20,
   },
 });

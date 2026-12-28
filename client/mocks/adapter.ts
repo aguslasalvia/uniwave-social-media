@@ -119,6 +119,21 @@ const routes: Record<string, (request: MockRequest) => MockReply> = {
     });
     return [201, { id }];
   },
+  "PUT /posts/update": ({ body }) => {
+    const { post_id, ...changes } = body;
+    const post = findPost(post_id);
+    if (!post) return [404];
+    if (post.user.id !== me.id) return [403];
+    Object.assign(post, changes);
+    return [200];
+  },
+  "DELETE /posts/delete": ({ body }) => {
+    const post = findPost(body.post_id);
+    if (!post) return [404];
+    if (post.user.id !== me.id) return [403];
+    posts.splice(posts.indexOf(post), 1);
+    return [200];
+  },
   "POST /posts/like": ({ body }) => setLike(body.post_id, true),
   "DELETE /posts/dislike": ({ body }) => setLike(body.post_id, false),
 

@@ -16,11 +16,13 @@ import {
   EmptyState,
   GhostButton,
   PostCard,
+  PostOptionsModal,
   ProfileCard,
   SolidButton,
   useToast,
 } from "@/components";
 import { Fonts } from "@/constants/Design";
+import { Post } from "@/core/Post";
 import { PublicProfile } from "@/core/User";
 import { useColors } from "@/hooks/useColors";
 import { usePostList } from "@/hooks/usePostList";
@@ -48,6 +50,7 @@ export default function UserScreen() {
   const { posts, loading, refresh, loadMore, toggleLike, countNewComment } =
     usePostList(fetchPage);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const [optionsPost, setOptionsPost] = useState<Post | null>(null);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -127,22 +130,16 @@ export default function UserScreen() {
           renderItem={({ item }) => (
             <View style={styles.post}>
               <PostCard
-                user={item.user}
-                content={item.content}
-                likesCount={item.likesCount}
-                comments={item.comments}
-                likedByMe={item.likedByMe}
-                image={item.imageUrl}
-                createdAt={item.createdAt}
+                post={item}
                 onLike={() => toggleLike(item)}
                 onComment={() => setCommentsPostId(item.id)}
+                onMore={
+                  item.privacy === "public"
+                    ? () => setOptionsPost(item)
+                    : undefined
+                }
               />
             </View>
-          )}
-          ItemSeparatorComponent={() => (
-            <View
-              style={[styles.separator, { backgroundColor: colors.border }]}
-            />
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -195,6 +192,10 @@ export default function UserScreen() {
         />
       )}
 
+      <PostOptionsModal
+        post={optionsPost}
+        onClose={() => setOptionsPost(null)}
+      />
       <CommentsModal
         postId={commentsPostId}
         onClose={() => setCommentsPostId(null)}
@@ -247,10 +248,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   post: {
-    paddingHorizontal: 20,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 20,
+    marginTop: 12,
+    paddingHorizontal: 16,
   },
 });

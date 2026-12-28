@@ -49,9 +49,6 @@ export function usePostList(fetchPage: (before?: string) => Promise<Post[]>) {
 
   const toggleLike = async (post: Post) => {
     const liked = post.likedByMe;
-    const replacePost = (next: Post) =>
-      setPosts((prev) => prev.map((p) => (p.id === post.id ? next : p)));
-
     // Optimistic update, reverted on failure
     replacePost({
       ...post,
@@ -76,6 +73,12 @@ export function usePostList(fetchPage: (before?: string) => Promise<Post[]>) {
       ),
     );
 
+  const replacePost = (post: Post) =>
+    setPosts((prev) => prev.map((p) => (p.id === post.id ? post : p)));
+
+  const removePost = (postId: string) =>
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+
   return {
     posts,
     loading,
@@ -84,5 +87,7 @@ export function usePostList(fetchPage: (before?: string) => Promise<Post[]>) {
     loadMore,
     toggleLike,
     countNewComment,
+    replacePost,
+    removePost,
   };
 }

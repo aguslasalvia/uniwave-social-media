@@ -24,10 +24,12 @@ import {
   EmptyState,
   GhostButton,
   PostCard,
+  PostOptionsModal,
   ProfileCard,
 } from "@/components";
 import { withAlpha } from "@/constants/Colors";
 import { Fonts, Radius } from "@/constants/Design";
+import { Post } from "@/core/Post";
 import { authService } from "@/services/authService";
 import { postService } from "@/services/postService";
 import { userService } from "@/services/userService";
@@ -67,8 +69,11 @@ export default function ProfileScreen() {
     loadMore,
     toggleLike,
     countNewComment,
+    replacePost,
+    removePost,
   } = usePostList(fetchPage);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const [optionsPost, setOptionsPost] = useState<Post | null>(null);
 
   // The tab stays mounted, so reload on focus to reflect new posts and follows.
   useFocusEffect(
@@ -97,6 +102,11 @@ export default function ProfileScreen() {
       },
     [userProfile],
   );
+
+  const handlePostDeleted = (postId: string) => {
+    removePost(postId);
+    setUserStats((prev) => ({ ...prev, posts: prev.posts - 1 }));
+  };
 
   const handleOpenEditModal = () => {
     if (userProfile) {
@@ -226,28 +236,14 @@ export default function ProfileScreen() {
 
               {activeTab === "posts" && (
                 <View style={styles.posts}>
-                  {posts.map((post, index) => (
-                    <React.Fragment key={post.id}>
-                      {index > 0 && (
-                        <View
-                          style={[
-                            styles.separator,
-                            { backgroundColor: colors.border },
-                          ]}
-                        />
-                      )}
-                      <PostCard
-                        user={post.user}
-                        content={post.content}
-                        likesCount={post.likesCount}
-                        comments={post.comments}
-                        likedByMe={post.likedByMe}
-                        image={post.imageUrl}
-                        createdAt={post.createdAt}
-                        onLike={() => toggleLike(post)}
-                        onComment={() => setCommentsPostId(post.id)}
-                      />
-                    </React.Fragment>
+                  {posts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      onLike={() => toggleLike(post)}
+                      onComment={() => setCommentsPostId(post.id)}
+                      onMore={() => setOptionsPost(post)}
+                    />
                   ))}
                   {hasMore && (
                     <GhostButton
@@ -282,7 +278,6 @@ export default function ProfileScreen() {
                 />
               )}
 
-              {/* Bottom padding for the floating tab bar */}
               <View style={styles.bottomPadding} />
             </ScrollView>
 
@@ -290,6 +285,13 @@ export default function ProfileScreen() {
               postId={commentsPostId}
               onClose={() => setCommentsPostId(null)}
               onCommentAdded={countNewComment}
+            />
+
+            <PostOptionsModal
+              post={optionsPost}
+              onClose={() => setOptionsPost(null)}
+              onUpdated={replacePost}
+              onDeleted={handlePostDeleted}
             />
 
             {/* Edit profile modal */}
@@ -309,10 +311,9 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   posts: {
-    paddingHorizontal: 20,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
   },
   loadMore: {
     marginTop: 12,
@@ -392,7 +393,7 @@ const styles = StyleSheet.create({
     transform: [{ skewX: "-10deg" }, { rotate: "-0.8deg" }],
   },
   bottomPadding: {
-    height: 130,
+    height: 30,
   },
   loadingContainer: {
     flex: 1,

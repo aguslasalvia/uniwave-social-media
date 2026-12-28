@@ -1,19 +1,26 @@
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { Tabs } from "expo-router";
-import { Compass, House, LucideIcon, UserRound, X } from "lucide-react-native";
-import React, { useRef, useState } from "react";
+import { router, Tabs } from "expo-router";
 import {
-  Animated,
+  Compass,
+  House,
+  LucideIcon,
+  Plus,
+  UserRound,
+} from "lucide-react-native";
+import React, { useState } from "react";
+import {
   Pressable,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { withAlpha } from "@/constants/Colors";
-import { hardShadow } from "@/constants/Design";
+import { CreatePostModal } from "@/components";
+import { Fonts, SHADOW_OFFSET, hardShadow } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
+import { postService } from "@/services/postService";
 
 const TAB_META: Record<string, { icon: LucideIcon; label: string }> = {
   home: { icon: House, label: "Inicio" },
@@ -21,144 +28,87 @@ const TAB_META: Record<string, { icon: LucideIcon; label: string }> = {
   profile: { icon: UserRound, label: "Perfil" },
 };
 
-// Floating navigation bubble: collapsed it shows the current page's icon;
-// tapping it fans the page options out to the left.
-function BubbleTabBar({ state, navigation }: BottomTabBarProps) {
+/** Bottom bar with the tabs and, among them, the button to post. */
+function TabBar({ state, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [open, setOpen] = useState(false);
-  const progress = useRef(new Animated.Value(0)).current;
+  const [creating, setCreating] = useState(false);
 
-  const setOpenAnimated = (next: boolean) => {
-    setOpen(next);
-    Animated.spring(progress, {
-      toValue: next ? 1 : 0,
-      friction: 7,
-      tension: 90,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handleOptionPress = (routeKey: string, routeName: string) => {
-    setOpenAnimated(false);
+  const handleTabPress = (key: string, name: string, focused: boolean) => {
     const event = navigation.emit({
       type: "tabPress",
-      target: routeKey,
+      target: key,
       canPreventDefault: true,
     });
-    if (!event.defaultPrevented) {
-      navigation.navigate(routeName);
-    }
+    if (!focused && !event.defaultPrevented) navigation.navigate(name);
   };
 
-  const activeRoute = state.routes[state.index];
-  const ActiveIcon = TAB_META[activeRoute.name]?.icon ?? House;
+  const handleCreate = async (postData: FormData) => {
+    await postService.createPost(postData);
+    // A new value makes the feed reload and show the post
+    router.navigate({
+      pathname: "/(tabs)/home",
+      params: { published: Date.now().toString() },
+    });
+  };
+
+  const tabs = state.routes.map((route, index) => {
+    const { icon: Icon, label } = TAB_META[route.name];
+    const focused = state.index === index;
+    const color = focused ? colors.tint : colors.textMuted;
+    return (
+      <TouchableOpacity
+        key={route.key}
+        style={styles.tab}
+        onPress={() => handleTabPress(route.key, route.name, focused)}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: focused }}
+      >
+        <Icon size={23} color={color} strokeWidth={focused ? 2.5 : 1.9} />
+        <Text style={[styles.label, { color }]}>{label}</Text>
+      </TouchableOpacity>
+    );
+  });
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {open && (
+    <View
+      style={[
+        styles.bar,
+        {
+          backgroundColor: colors.background,
+          borderTopColor: colors.border,
+          paddingBottom: Math.max(insets.bottom, 8),
+        },
+      ]}
+    >
+      {tabs.slice(0, 2)}
+      <View style={styles.tab}>
         <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setOpenAnimated(false)}
-          accessibilityLabel="Cerrar navegación"
-        />
-      )}
-      <View
-        pointerEvents="box-none"
-        style={[styles.dock, { bottom: Math.max(insets.bottom, 16) + 16 }]}
-      >
-        <View
-          pointerEvents={open ? "auto" : "none"}
-          style={styles.options}
-        >
-          {state.routes.map((route, index) => {
-            const meta = TAB_META[route.name];
-            if (!meta) return null;
-            const focused = state.index === index;
-            const Icon = meta.icon;
-            // Closed state tucks each option toward the main bubble.
-            const shift = (state.routes.length - index) * 18;
-            return (
-              <Animated.View
-                key={route.key}
-                style={{
-                  opacity: progress,
-                  transform: [
-                    {
-                      translateX: progress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [shift, 0],
-                      }),
-                    },
-                    {
-                      scale: progress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.6, 1],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <TouchableOpacity
-                  onPress={() => handleOptionPress(route.key, route.name)}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityLabel={meta.label}
-                  accessibilityState={{ selected: focused }}
-                  style={[
-                    styles.optionBubble,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: withAlpha(colors.tint, 0.25),
-                      boxShadow: hardShadow(withAlpha(colors.tint, 0.35), 3),
-                    },
-                  ]}
-                >
-                  {/* Tint layered over the solid surface so the bubble
-                      never lets the screen content show through. */}
-                  {focused && (
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        StyleSheet.absoluteFill,
-                        {
-                          borderRadius: 28,
-                          backgroundColor: withAlpha(colors.tint, 0.14),
-                        },
-                      ]}
-                    />
-                  )}
-                  <Icon
-                    size={22}
-                    color={focused ? colors.tint : colors.textMuted}
-                    strokeWidth={focused ? 2.3 : 1.8}
-                  />
-                </TouchableOpacity>
-              </Animated.View>
-            );
-          })}
-        </View>
-        <TouchableOpacity
-          onPress={() => setOpenAnimated(!open)}
-          activeOpacity={0.85}
+          onPress={() => setCreating(true)}
           accessibilityRole="button"
-          accessibilityLabel={open ? "Cerrar navegación" : "Abrir navegación"}
-          accessibilityState={{ expanded: open }}
-          style={[
-            styles.mainBubble,
+          accessibilityLabel="Crear publicación"
+          style={({ pressed }) => [
+            styles.create,
             {
               backgroundColor: colors.text,
-              boxShadow: hardShadow(colors.tint, 3),
+              boxShadow: hardShadow(colors.tint, pressed ? 0 : SHADOW_OFFSET),
+              transform: pressed
+                ? [{ translateX: SHADOW_OFFSET }, { translateY: SHADOW_OFFSET }]
+                : [],
             },
           ]}
         >
-          {open ? (
-            <X size={24} color={colors.background} strokeWidth={2.2} />
-          ) : (
-            <ActiveIcon size={24} color={colors.background} strokeWidth={2.3} />
-          )}
-        </TouchableOpacity>
+          <Plus size={26} color={colors.background} strokeWidth={2.6} />
+        </Pressable>
       </View>
+      {tabs.slice(2)}
+
+      <CreatePostModal
+        visible={creating}
+        onClose={() => setCreating(false)}
+        onCreate={handleCreate}
+      />
     </View>
   );
 }
@@ -166,7 +116,7 @@ function BubbleTabBar({ state, navigation }: BottomTabBarProps) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <BubbleTabBar {...props} />}
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="home" options={{ title: "Inicio" }} />
@@ -177,30 +127,28 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  dock: {
-    position: "absolute",
-    right: 20,
+  bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    paddingHorizontal: 8,
   },
-  options: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  optionBubble: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1.5,
+  tab: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    gap: 4,
+    minHeight: 50,
   },
-  mainBubble: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  label: {
+    fontFamily: Fonts.display,
+    fontSize: 11.5,
+  },
+  create: {
+    width: 50,
+    height: 46,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },

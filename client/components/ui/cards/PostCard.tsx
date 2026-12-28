@@ -1,265 +1,303 @@
 import {
-  Bookmark,
   Ellipsis,
   Heart,
+  Lock,
   MessageCircle,
-  Share2,
+  Users,
 } from "lucide-react-native";
-import React from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
-import { ThemedText } from "@/components/ui/themed";
 import { withAlpha } from "@/constants/Colors";
 import { Fonts, Radius } from "@/constants/Design";
-import { PostAuthor } from "@/core/Post";
+import { Post } from "@/core/Post";
 import { useColors } from "@/hooks/useColors";
 import { timeAgo } from "@/utils/time";
 
-interface PostCardProps {
-  user?: PostAuthor;
-  content: string;
-  likesCount?: number;
-  comments?: number;
-  likedByMe?: boolean;
-  image?: string[];
-  createdAt?: number;
-  onPress?: () => void;
-  onAuthorPress?: () => void;
-  onLike?: () => void;
-  onComment?: () => void;
-  onShare?: () => void;
-}
+const SHORT_NOTE = 80; // characters
 
-export function PostCard({
-  user,
-  content,
-  likesCount = 0,
-  comments,
-  likedByMe = false,
-  image,
-  createdAt,
-  onPress,
-  onAuthorPress,
-  onLike,
-  onComment,
-  onShare,
-}: PostCardProps) {
+function LikeIcon({ liked }: { liked: boolean }) {
   const colors = useColors();
+  const scale = useSharedValue(1);
+  const wasLiked = useRef(liked);
 
-  const commentsCount = comments ?? 0;
-  const displayName = user?.fullName || user?.username || "Usuario";
-  const firstImage = image && image.length > 0 ? image[0] : null;
+  useEffect(() => {
+    if (liked && !wasLiked.current) {
+      scale.value = withSequence(
+        withTiming(1.35, { duration: 110 }),
+        withSpring(1, { damping: 8, stiffness: 220, mass: 1 }),
+      );
+    }
+    wasLiked.current = liked;
+  }, [liked, scale]);
+
+  const beat = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   return (
+    <Animated.View style={beat}>
+      <Heart
+        size={18}
+        color={liked ? colors.danger : colors.textMuted}
+        fill={liked ? colors.danger : "none"}
+        strokeWidth={2}
+      />
+    </Animated.View>
+  );
+}
+
+interface PostCardProps {
+  post: Post;
+  compact?: boolean; // half-width card, shown next to another one
+  onLike: () => void;
+  onComment: () => void;
+  onAuthorPress?: () => void;
+  onMore?: () => void;
+}
+
+/** A post: what it says comes first, who wrote it signs at the bottom. */
+export function PostCard({
+  post,
+  compact = false,
+  onLike,
+  onComment,
+  onAuthorPress,
+  onMore,
+}: PostCardProps) {
+  const colors = useColors();
+  const { user, content, likedByMe } = post;
+
+  const name = user.fullName || user.username;
+  const image = post.imageUrl?.[0];
+  const PrivacyIcon = post.privacy === "friends" ? Users : Lock;
+
+  const more = onMore && (
     <TouchableOpacity
-      style={styles.container}
-      onPress={onPress}
-      activeOpacity={0.8}
+      style={styles.more}
+      onPress={onMore}
+      accessibilityLabel="Opciones de la publicación"
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.author}
-          onPress={onAuthorPress}
-          disabled={!onAuthorPress}
-          accessibilityLabel={`Ver el perfil de ${displayName}`}
-        >
-          <View
-            style={[
-              styles.avatar,
-              { backgroundColor: withAlpha(colors.tint, 0.14) },
-            ]}
-          >
-            {user?.avatar ? (
-              <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
-            ) : (
-              <ThemedText style={[styles.avatarText, { color: colors.tint }]}>
-                {displayName.charAt(0).toUpperCase()}
-              </ThemedText>
-            )}
-          </View>
-          <View style={styles.userDetails}>
-            <View style={styles.nameRow}>
-              <ThemedText
-                style={[styles.userName, { color: colors.text }]}
-                numberOfLines={1}
-              >
-                {displayName}
-              </ThemedText>
-              {createdAt != null && (
-                <ThemedText style={[styles.timestamp, { color: colors.textMuted }]}>
-                  · {timeAgo(createdAt)}
-                </ThemedText>
-              )}
-            </View>
-            {!!user?.university && (
-              <ThemedText
-                style={[styles.university, { color: colors.textMuted }]}
-                numberOfLines={1}
-              >
-                {user.university}
-              </ThemedText>
-            )}
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.moreButton}>
-          <Ellipsis size={18} color={colors.textMuted} strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
+      <Ellipsis size={18} color={colors.textMuted} strokeWidth={2} />
+    </TouchableOpacity>
+  );
 
-      {/* Content */}
-      <ThemedText style={[styles.content, { color: colors.text }]}>
-        {content}
-      </ThemedText>
-
-      {firstImage && (
+  return (
+    <Pressable
+      onPress={onComment}
+      style={[
+        styles.card,
+        compact && styles.compactCard,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+      ]}
+    >
+      {image && (
         <Image
-          source={{ uri: firstImage }}
-          style={[styles.postImage, { borderColor: withAlpha(colors.tint, 0.18) }]}
+          source={{ uri: image }}
+          style={[styles.photo, { backgroundColor: colors.surfaceMuted }]}
           resizeMode="cover"
         />
       )}
+      <Text
+        style={[
+          styles.content,
+          !image && content.length <= SHORT_NOTE && styles.shortNote,
+          compact && styles.compactNote,
+          { color: colors.text },
+        ]}
+      >
+        {content}
+      </Text>
 
-      {/* Actions */}
-      <View style={styles.actions}>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={onLike}
-          accessibilityLabel={likedByMe ? "Quitar me gusta" : "Me gusta"}
-        >
-          <Heart
-            size={19}
-            color={likedByMe ? colors.danger : colors.textMuted}
-            fill={likedByMe ? colors.danger : "none"}
-            strokeWidth={1.8}
-          />
-          <ThemedText
-            style={[
-              styles.actionText,
-              { color: likedByMe ? colors.danger : colors.textMuted },
-            ]}
+      <View style={[styles.footer, compact && styles.compactFooter]}>
+        <View style={[styles.signature, !compact && styles.fill]}>
+          <TouchableOpacity
+            style={styles.author}
+            onPress={onAuthorPress}
+            disabled={!onAuthorPress}
+            accessibilityLabel={`Ver el perfil de ${name}`}
           >
-            {likesCount}
-          </ThemedText>
-        </TouchableOpacity>
+            {user.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatar} />
+            ) : (
+              <View
+                style={[
+                  styles.avatar,
+                  { backgroundColor: withAlpha(colors.tint, 0.16) },
+                ]}
+              >
+                <Text style={[styles.initial, { color: colors.tint }]}>
+                  {name.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={styles.fill}>
+              <Text
+                style={[styles.name, { color: colors.text }]}
+                numberOfLines={1}
+              >
+                {compact ? name.split(" ")[0] : name}
+              </Text>
+              <View style={styles.details}>
+                <Text style={[styles.detail, { color: colors.textMuted }]}>
+                  {timeAgo(post.createdAt)}
+                </Text>
+                {post.privacy !== "public" && (
+                  <PrivacyIcon
+                    size={11}
+                    color={colors.textMuted}
+                    strokeWidth={2.2}
+                  />
+                )}
+              </View>
+            </View>
+          </TouchableOpacity>
+          {compact && more}
+        </View>
 
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={onComment}
-          accessibilityLabel="Comentar"
-        >
-          <MessageCircle size={19} color={colors.textMuted} strokeWidth={1.8} />
-          <ThemedText style={[styles.actionText, { color: colors.textMuted }]}>
-            {commentsCount}
-          </ThemedText>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={onShare}
-          accessibilityLabel="Compartir"
-        >
-          <Share2 size={19} color={colors.textMuted} strokeWidth={1.8} />
-        </TouchableOpacity>
-
-        <View style={styles.actionsSpacer} />
-
-        <TouchableOpacity
-          style={styles.actionButton}
-          accessibilityLabel="Guardar"
-        >
-          <Bookmark size={19} color={colors.textMuted} strokeWidth={1.8} />
-        </TouchableOpacity>
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.action}
+            onPress={onLike}
+            accessibilityLabel={likedByMe ? "Quitar me gusta" : "Me gusta"}
+          >
+            <LikeIcon liked={likedByMe} />
+            <Text
+              style={[
+                styles.count,
+                { color: likedByMe ? colors.danger : colors.textMuted },
+              ]}
+            >
+              {post.likesCount}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.action}
+            onPress={onComment}
+            accessibilityLabel="Comentar"
+          >
+            <MessageCircle size={18} color={colors.textMuted} strokeWidth={2} />
+            <Text style={[styles.count, { color: colors.textMuted }]}>
+              {post.comments}
+            </Text>
+          </TouchableOpacity>
+          {!compact && more}
+        </View>
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  card: {
+    gap: 14,
+    borderWidth: 1,
+    borderRadius: Radius.card,
+    padding: 16,
+    paddingBottom: 10,
+  },
+  compactCard: {
+    flex: 1,
+    justifyContent: "space-between",
+    padding: 14,
+    paddingBottom: 6,
+  },
+  photo: {
+    width: "100%",
+    aspectRatio: 1.25,
+    borderRadius: Radius.action,
+  },
+  content: {
+    fontSize: 15.5,
+    lineHeight: 23,
+  },
+  shortNote: {
+    fontFamily: Fonts.display,
+    fontSize: 19,
+    lineHeight: 25,
+    letterSpacing: -0.2,
+  },
+  compactNote: {
+    fontSize: 16,
+    lineHeight: 21,
+  },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  compactFooter: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 2,
+  },
+  fill: {
+    flex: 1,
+  },
+  signature: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   author: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-  },
-  container: {
-    paddingVertical: 16,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
+    gap: 9,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
-    marginRight: 11,
+    justifyContent: "center",
   },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: "800",
+  initial: {
+    fontFamily: Fonts.display,
+    fontSize: 14,
   },
-  avatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  name: {
+    fontSize: 13.5,
+    fontWeight: "600",
   },
-  userDetails: {
-    flex: 1,
-    gap: 1,
-  },
-  nameRow: {
+  details: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: 5,
   },
-  userName: {
-    fontSize: 15,
-    fontWeight: "700",
-    flexShrink: 1,
-  },
-  timestamp: {
-    fontFamily: Fonts.mono,
-    fontSize: 11,
-  },
-  university: {
-    fontSize: 12.5,
-  },
-  moreButton: {
-    padding: 6,
-    marginLeft: 6,
-  },
-  content: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  postImage: {
-    width: "100%",
-    height: 210,
-    borderRadius: Radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 12,
+  detail: {
+    fontSize: 11.5,
   },
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 6,
-    marginLeft: -10,
+    marginLeft: -8,
   },
-  actionButton: {
+  action: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
   },
-  actionsSpacer: {
-    flex: 1,
-  },
-  actionText: {
+  count: {
     fontSize: 13,
     fontWeight: "600",
+  },
+  more: {
+    padding: 8,
+    marginRight: -8,
   },
 });

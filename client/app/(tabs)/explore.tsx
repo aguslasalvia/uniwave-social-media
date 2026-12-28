@@ -357,7 +357,6 @@ export default function ExploreScreen() {
               )}
             </View>
 
-            {/* Bottom padding for the floating tab bar */}
             <View style={styles.bottomPadding} />
           </ScrollView>
         )}
@@ -481,6 +480,6 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   bottomPadding: {
-    height: 130,
+    height: 30,
   },
 });

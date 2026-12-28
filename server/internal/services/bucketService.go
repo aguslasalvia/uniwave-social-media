@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"mime/multipart"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 	"uniwave/internal/config"
+	"uniwave/internal/utils"
 
 	"github.com/minio/minio-go/v7"
 )
@@ -28,9 +28,15 @@ func publicURL(bucket, objectName string) string {
 	return fmt.Sprintf("%s/%s/%s", strings.TrimRight(base, "/"), bucket, objectName)
 }
 
-// uploadFile streams a multipart file to the given bucket and returns its
-// public URL.
-func uploadFile(bucket, objectName string, fileHeader *multipart.FileHeader) (string, error) {
+// uploadImage validates an image, streams it to the given bucket and returns its
+// public URL. The extension is added to objectName based on the actual content.
+func uploadImage(bucket, objectName string, fileHeader *multipart.FileHeader) (string, error) {
+	contentType, ext, err := utils.CheckImage(fileHeader)
+	if err != nil {
+		return "", err
+	}
+	objectName += ext
+
 	file, err := fileHeader.Open()
 	if err != nil {
 		return "", err
@@ -43,7 +49,7 @@ func uploadFile(bucket, objectName string, fileHeader *multipart.FileHeader) (st
 		objectName,
 		file,
 		fileHeader.Size,
-		minio.PutObjectOptions{ContentType: fileHeader.Header.Get("Content-Type")},
+		minio.PutObjectOptions{ContentType: contentType},
 	)
 	if err != nil {
 		return "", err
@@ -54,20 +60,11 @@ func uploadFile(bucket, objectName string, fileHeader *multipart.FileHeader) (st
 
 // UploadAvatar uploads a user's avatar and returns its public URL.
 func UploadAvatar(userID string, fileHeader *multipart.FileHeader) (string, error) {
-	ext := filepath.Ext(fileHeader.Filename)
-	if ext == "" {
-		ext = ".jpg"
-	}
-	objectName := fmt.Sprintf("%s/avatar%s", userID, ext)
-	return uploadFile(config.AvatarsBucket, objectName, fileHeader)
+	return uploadImage(config.AvatarsBucket, userID+"/avatar", fileHeader)
 }
 
 // UploadPostImage uploads an image attached to a post and returns its public URL.
 func UploadPostImage(userID string, fileHeader *multipart.FileHeader) (string, error) {
-	ext := filepath.Ext(fileHeader.Filename)
-	if ext == "" {
-		ext = ".jpg"
-	}
-	objectName := fmt.Sprintf("%s/%d%s", userID, time.Now().UnixNano(), ext)
-	return uploadFile(config.PostsBucket, objectName, fileHeader)
+	objectName := fmt.Sprintf("%s/%d", userID, time.Now().UnixNano())
+	return uploadImage(config.PostsBucket, objectName, fileHeader)
 }

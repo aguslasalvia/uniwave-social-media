@@ -26,14 +26,13 @@ func TokenMiddleware() gin.HandlerFunc {
 
 		tokenString := tokenParts[1]
 
-		claims, err := utils.ValidateToken(tokenString)
+		userID, err := utils.ValidateToken(tokenString, utils.SessionToken)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid or expired token"})
 			c.Abort()
 			return
 		}
 
-		userID := claims["user_id"].(string)
 		c.Set("user_id", userID)
 
 		c.Next()

@@ -33,7 +33,7 @@ func (ac *AuthController) Login(c *gin.Context) {
 		return
 	}
 
-	token, err := utils.GenerateToken(user.ID, 30*24) // 30*24 hours = 30 days
+	token, err := utils.GenerateToken(user.ID, utils.SessionToken, 30*24) // 30*24 hours = 30 days
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not generate token"})
 		return
@@ -117,7 +117,7 @@ func (ac *AuthController) Register(c *gin.Context) {
 
 // sendActivationEmail emails the user a fresh activation link, valid for 30 hours.
 func sendActivationEmail(user *core.User) error {
-	jwt, err := utils.GenerateToken(user.ID, 30)
+	jwt, err := utils.GenerateToken(user.ID, utils.ActivationToken, 30)
 	if err != nil {
 		return err
 	}
@@ -164,15 +164,9 @@ func (ac *AuthController) ActivateAccount(c *gin.Context) {
 		return
 	}
 
-	claims, err := utils.ValidateToken(activationDTO.Jwt)
+	userID, err := utils.ValidateToken(activationDTO.Jwt, utils.ActivationToken)
 
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Token"})
-		return
-	}
-
-	userID, ok := claims["user_id"].(string)
-	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Token"})
 		return
 	}

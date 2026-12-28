@@ -104,6 +104,10 @@ func (uc *UserController) Stats(c *gin.Context) {
 func (uc *UserController) UploadAvatar(c *gin.Context) {
 	userID := c.GetString("user_id")
 
+	if _, err := utils.ParseUploadForm(c, utils.MaxAvatarUploadSize); handleModelError(c, err) {
+		return
+	}
+
 	fileHeader, err := c.FormFile("avatar")
 	if err != nil {
 		fileHeader, err = c.FormFile("image")
@@ -114,8 +118,7 @@ func (uc *UserController) UploadAvatar(c *gin.Context) {
 	}
 
 	url, err := services.UploadAvatar(userID, fileHeader)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not upload avatar"})
+	if handleModelError(c, err) {
 		return
 	}
 

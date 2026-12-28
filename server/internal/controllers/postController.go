@@ -9,6 +9,7 @@ import (
 	"uniwave/internal/interfaces"
 	"uniwave/internal/models"
 	"uniwave/internal/services"
+	"uniwave/internal/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -41,19 +42,28 @@ func (pc *PostController) CreatePost(c *gin.Context) {
 	var post core.Post
 
 	if strings.HasPrefix(c.ContentType(), "multipart/form-data") {
+		form, err := utils.ParseUploadForm(c, utils.MaxPostUploadSize)
+		if handleModelError(c, err) {
+			return
+		}
+
 		post.Content = strings.TrimSpace(c.PostForm("content"))
 		post.Privacy = c.PostForm("privacy")
 
-		if form, err := c.MultipartForm(); err == nil && form != nil {
-			files := append(form.File["image"], form.File["images"]...)
-			for _, fh := range files {
-				url, err := services.UploadPostImage(userID, fh)
-				if err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not upload image"})
-					return
-				}
-				post.Images = append(post.Images, core.PostImage{URL: url})
+		// Check every image before uploading any, so a rejected post leaves no
+		// files behind.
+		files := append(form.File["image"], form.File["images"]...)
+		for _, fh := range files {
+			if _, _, err := utils.CheckImage(fh); handleModelError(c, err) {
+				return
 			}
+		}
+		for _, fh := range files {
+			url, err := services.UploadPostImage(userID, fh)
+			if handleModelError(c, err) {
+				return
+			}
+			post.Images = append(post.Images, core.PostImage{URL: url})
 		}
 	} else {
 		if err := c.ShouldBindJSON(&post); err != nil {

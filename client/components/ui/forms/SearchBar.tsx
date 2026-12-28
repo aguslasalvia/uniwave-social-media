@@ -77,6 +77,9 @@ const styles = StyleSheet.create({
     height: "100%",
     fontSize: 15,
     fontWeight: "500",
+    // Web: the container already shows the focus
+    outlineStyle: "solid",
+    outlineWidth: 0,
   },
   clearButton: {
     width: 24,

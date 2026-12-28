@@ -1,367 +1,221 @@
-import {
-  Bell,
-  Bookmark,
-  Clock,
-  Compass,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { CalendarPlus, SearchX } from "lucide-react-native";
+import React, { useCallback, useRef, useState } from "react";
 import {
   FlatList,
-  Image,
   ScrollView,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-  CategoryCard,
+  CreateEventModal,
   EmptyState,
   EventCard,
+  EventModal,
+  GhostButton,
+  PersonRow,
   SearchBar,
-  SectionLabel,
-  SkeletonCard,
-  SkeletonEventCard,
-  ThemedText,
+  SkeletonRow,
 } from "@/components";
-import { withAlpha } from "@/constants/Colors";
-import { Fonts, Radius } from "@/constants/Design";
+import { Fonts } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
-import { exploreData } from "@/services/exploreService";
-
-const { categories, trendingEvents, studyGroups } = exploreData;
-const isEmpty =
-  !categories.length && !trendingEvents.length && !studyGroups.length;
+import { useExplore } from "@/hooks/useExplore";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 export default function ExploreScreen() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<{
-    Users: any[];
-    Events: any[];
-    Groups: any[];
-  }>({
-    Users: [],
-    Events: [],
-    Groups: [],
-  });
-  const [isSearching, setIsSearching] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const colors = useColors();
+  const profile = useUserProfile();
+  const {
+    query,
+    setQuery,
+    searching,
+    people,
+    events,
+    loading,
+    refresh,
+    toggleFollow,
+    toggleAttendance,
+    removeEvent,
+  } = useExplore();
+  const [creating, setCreating] = useState(false);
+  const [openEventId, setOpenEventId] = useState<string | null>(null);
 
-  // Runs on every change of searchQuery
-  useEffect(() => {
-    if (searchQuery.trim() === "") {
-      setSearchResults({
-        Users: [],
-        Events: [],
-        Groups: [],
-      });
-      setIsSearching(false);
-      setIsLoading(false);
+  // The tab stays mounted, so reload when coming back to it. The first load and
+  // the searches are up to the hook.
+  const latestRefresh = useRef(refresh);
+  latestRefresh.current = refresh;
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) latestRefresh.current();
+      focusedBefore.current = true;
+    }, []),
+  );
+
+  const openProfile = (userId: string) => {
+    setOpenEventId(null);
+    if (userId === profile?.id) {
+      router.push("/(tabs)/profile");
     } else {
-      setIsSearching(true);
-      setIsLoading(true);
-
-      // Simulated loading delay (replace with the real API call)
-      setTimeout(() => {
-        const query = searchQuery.toLowerCase();
-
-        const mockResults = {
-          Users: [],
-          Events: trendingEvents.filter(
-            (event) =>
-              event.title.toLowerCase().includes(query) ||
-              event.description.toLowerCase().includes(query) ||
-              event.category.toLowerCase().includes(query),
-          ),
-          Groups: studyGroups.filter(
-            (group) =>
-              group.name.toLowerCase().includes(query) ||
-              group.subject.toLowerCase().includes(query),
-          ),
-        };
-
-        setSearchResults(mockResults);
-        setIsLoading(false);
-      }, 1500);
+      router.push({ pathname: "/user/[id]", params: { id: userId } });
     }
-  }, [searchQuery]);
-
-  const handleCategoryPress = (category: any) => {
-    console.log("Category pressed:", category.name);
   };
 
-  const handleEventPress = (event: any) => {
-    console.log("Event pressed:", event.title);
+  const title = (text: string) => (
+    <Text style={[styles.sectionTitle, { color: colors.text }]}>{text}</Text>
+  );
+
+  const peopleList = people.map((person) => (
+    <PersonRow
+      key={person.id}
+      person={person}
+      onPress={() => openProfile(person.id)}
+      onToggleFollow={() => toggleFollow(person)}
+    />
+  ));
+
+  const renderResults = () => {
+    if (!people.length && !events.length) {
+      return (
+        <EmptyState
+          icon={SearchX}
+          title="No encontramos nada"
+          subtitle="Probá con otro nombre, carrera o facultad"
+        />
+      );
+    }
+    return (
+      <>
+        {people.length > 0 && (
+          <View style={styles.section}>
+            {title("Gente")}
+            {peopleList}
+          </View>
+        )}
+        {events.length > 0 && (
+          <View style={styles.section}>
+            {title("Eventos")}
+            {events.map((event) => (
+              <EventCard
+                key={event.id}
+                event={event}
+                onPress={() => setOpenEventId(event.id)}
+                onToggleAttendance={() => toggleAttendance(event)}
+              />
+            ))}
+          </View>
+        )}
+      </>
+    );
   };
 
-  const handleStudyGroupPress = (group: any) => {
-    console.log("Study group pressed:", group.name);
-  };
-
-  const SectionHeader = ({
-    label,
-    showSeeAll,
-  }: {
-    label: string;
-    showSeeAll?: boolean;
-  }) => (
-    <View style={styles.sectionHeader}>
-      <SectionLabel>{label}</SectionLabel>
-      {showSeeAll && (
-        <TouchableOpacity>
-          <ThemedText style={[styles.seeAllText, { color: colors.tint }]}>
-            Ver todos
-          </ThemedText>
-        </TouchableOpacity>
+  const renderDiscover = () => (
+    <>
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          {title("Próximos eventos")}
+          {events.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setCreating(true)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.link, { color: colors.tint }]}>
+                Crear evento
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {events.length > 0 ? (
+          <FlatList
+            horizontal
+            data={events}
+            keyExtractor={(event) => event.id}
+            renderItem={({ item }) => (
+              <EventCard
+                event={item}
+                onPress={() => setOpenEventId(item.id)}
+                onToggleAttendance={() => toggleAttendance(item)}
+                style={styles.eventCard}
+              />
+            )}
+            showsHorizontalScrollIndicator={false}
+            style={styles.events}
+            contentContainerStyle={styles.eventsContent}
+          />
+        ) : (
+          <>
+            <Text style={[styles.message, { color: colors.textMuted }]}>
+              Todavía no hay ninguno. Armá el primero: una juntada para estudiar,
+              una charla, un partido.
+            </Text>
+            <GhostButton
+              title="Crear evento"
+              icon={CalendarPlus}
+              onPress={() => setCreating(true)}
+            />
+          </>
+        )}
+      </View>
+      {people.length > 0 && (
+        <View style={styles.section}>
+          {title("Gente para seguir")}
+          {peopleList}
+        </View>
       )}
-    </View>
+    </>
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <ThemedText style={[styles.headerTitle, { color: colors.text }]}>
-              Explorar
-            </ThemedText>
-            <ThemedText
-              style={[styles.headerSubtitle, { color: colors.textMuted }]}
-            >
-              Descubre actividades y grupos
-            </ThemedText>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={["top", "left", "right"]}
+    >
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: colors.text }]}>Explorar</Text>
+        <SearchBar
+          placeholder="Buscar gente, carreras, eventos..."
+          value={query}
+          onChangeText={setQuery}
+          onClear={() => setQuery("")}
+        />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {loading ? (
+          <View style={styles.section}>
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity
-              style={[
-                styles.headerButton,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-              accessibilityLabel="Notificaciones"
-            >
-              <Bell size={20} color={colors.textMuted} strokeWidth={2} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.headerButton,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-              accessibilityLabel="Filtros"
-            >
-              <SlidersHorizontal
-                size={20}
-                color={colors.textMuted}
-                strokeWidth={2}
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {isEmpty && (
-          <EmptyState
-            icon={Compass}
-            title="Próximamente"
-            subtitle="Acá vas a encontrar eventos y grupos de estudio"
-          />
+        ) : searching ? (
+          renderResults()
+        ) : (
+          renderDiscover()
         )}
+      </ScrollView>
 
-        {!isEmpty && (
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Search */}
-            <View style={styles.searchSection}>
-              <SearchBar
-                placeholder="Buscar eventos, grupos..."
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onClear={() => setSearchQuery("")}
-              />
-            </View>
-
-            {/* Categories */}
-            <View style={styles.section}>
-              <SectionHeader label="Categorías" />
-              {isLoading ? (
-                <FlatList
-                  data={[1, 2, 3, 4, 5, 6]}
-                  renderItem={() => <SkeletonCard />}
-                  keyExtractor={(item) => item.toString()}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalList}
-                />
-              ) : (
-                <FlatList
-                  data={categories}
-                  renderItem={({ item }) => (
-                    <CategoryCard
-                      name={item.name}
-                      icon={item.icon}
-                      color={item.color}
-                      count={item.count}
-                      onPress={() => handleCategoryPress(item)}
-                    />
-                  )}
-                  keyExtractor={(item) => item.id.toString()}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalList}
-                />
-              )}
-            </View>
-
-            {/* Trending events */}
-            <View style={styles.section}>
-              <SectionHeader label="Eventos destacados" showSeeAll />
-              {isLoading ? (
-                <FlatList
-                  data={[1, 2, 3, 4]}
-                  renderItem={() => <SkeletonEventCard />}
-                  keyExtractor={(item) => item.toString()}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalList}
-                />
-              ) : (
-                <FlatList
-                  data={isSearching ? searchResults.Events : trendingEvents}
-                  renderItem={({ item }) => (
-                    <EventCard
-                      title={item.title}
-                      description={item.description}
-                      date={item.date}
-                      time={item.time}
-                      location={item.location}
-                      attendees={item.attendees}
-                      image={item.image}
-                      category={item.category}
-                      onPress={() => handleEventPress(item)}
-                    />
-                  )}
-                  keyExtractor={(item) => item.id.toString()}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalList}
-                />
-              )}
-            </View>
-
-            {/* Study groups */}
-            <View style={styles.section}>
-              <SectionHeader label="Grupos de estudio" showSeeAll />
-              {isLoading ? (
-                <FlatList
-                  data={[1, 2, 3, 4]}
-                  renderItem={() => <SkeletonCard width={240} height={120} />}
-                  keyExtractor={(item) => item.toString()}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalList}
-                />
-              ) : (
-                <FlatList
-                  data={isSearching ? searchResults.Groups : studyGroups}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity
-                      style={[
-                        styles.studyGroupCard,
-                        {
-                          backgroundColor: colors.surface,
-                          borderColor: withAlpha(colors.tint, 0.18),
-                        },
-                      ]}
-                      onPress={() => handleStudyGroupPress(item)}
-                      activeOpacity={0.8}
-                    >
-                      <View style={styles.studyGroupHeader}>
-                        {item.avatar?.startsWith("http") ? (
-                          <Image
-                            source={{ uri: item.avatar }}
-                            style={styles.studyGroupAvatar}
-                          />
-                        ) : (
-                          <View
-                            style={[
-                              styles.studyGroupAvatar,
-                              styles.studyGroupAvatarFallback,
-                              { backgroundColor: withAlpha(colors.tint, 0.1) },
-                            ]}
-                          >
-                            <ThemedText style={styles.studyGroupAvatarText}>
-                              {item.avatar}
-                            </ThemedText>
-                          </View>
-                        )}
-                        <View style={styles.studyGroupInfo}>
-                          <ThemedText
-                            style={[styles.studyGroupName, { color: colors.text }]}
-                            numberOfLines={1}
-                          >
-                            {item.name}
-                          </ThemedText>
-                          <ThemedText
-                            style={[
-                              styles.studyGroupSubject,
-                              { color: colors.textMuted },
-                            ]}
-                          >
-                            {item.subject}
-                          </ThemedText>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.bookmarkButton}
-                          accessibilityLabel="Guardar grupo"
-                        >
-                          <Bookmark
-                            size={18}
-                            color={colors.textMuted}
-                            strokeWidth={2}
-                          />
-                        </TouchableOpacity>
-                      </View>
-                      <View style={styles.studyGroupDetails}>
-                        <View style={styles.studyGroupDetail}>
-                          <Users size={14} color={colors.tint} strokeWidth={2} />
-                          <ThemedText
-                            style={[
-                              styles.studyGroupDetailText,
-                              { color: colors.textMuted },
-                            ]}
-                          >
-                            {item.members} miembros
-                          </ThemedText>
-                        </View>
-                        <View style={styles.studyGroupDetail}>
-                          <Clock size={14} color={colors.tint} strokeWidth={2} />
-                          <ThemedText
-                            style={[
-                              styles.studyGroupDetailText,
-                              { color: colors.textMuted },
-                            ]}
-                          >
-                            {item.nextSession}
-                          </ThemedText>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  )}
-                  keyExtractor={(item) => item.id.toString()}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalList}
-                />
-              )}
-            </View>
-
-            <View style={styles.bottomPadding} />
-          </ScrollView>
-        )}
-      </SafeAreaView>
-    </View>
+      <CreateEventModal
+        visible={creating}
+        onClose={() => setCreating(false)}
+        onCreated={refresh}
+      />
+      <EventModal
+        event={events.find((event) => event.id === openEventId) ?? null}
+        onClose={() => setOpenEventId(null)}
+        onToggleAttendance={toggleAttendance}
+        onOrganizerPress={openProfile}
+        onDeleted={removeEvent}
+      />
+    </SafeAreaView>
   );
 }
 
@@ -369,117 +223,54 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  safeArea: {
-    flex: 1,
-  },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    gap: 14,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 14,
   },
-  headerLeft: {
-    flex: 1,
-  },
-  headerTitle: {
+  title: {
     fontFamily: Fonts.displayHeavy,
-    fontSize: 26,
-    letterSpacing: -0.8,
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  headerRight: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  headerButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    fontSize: 25,
+    letterSpacing: -0.9,
   },
   content: {
-    flex: 1,
-  },
-  searchSection: {
+    flexGrow: 1,
+    gap: 30,
     paddingHorizontal: 20,
-    marginBottom: 28,
+    paddingTop: 8,
+    paddingBottom: 30,
   },
   section: {
-    marginBottom: 30,
+    gap: 16,
   },
   sectionHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 14,
-    paddingHorizontal: 20,
+    justifyContent: "space-between",
   },
-  seeAllText: {
-    fontSize: 13,
+  sectionTitle: {
+    fontFamily: Fonts.display,
+    fontSize: 18,
+    letterSpacing: -0.3,
+  },
+  link: {
+    fontSize: 14,
     fontWeight: "600",
   },
-  horizontalList: {
+  message: {
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  // The cards scroll up to the edges of the screen
+  events: {
+    marginHorizontal: -20,
+  },
+  eventsContent: {
+    gap: 12,
     paddingHorizontal: 20,
   },
-  studyGroupCard: {
-    width: 240,
-    borderRadius: Radius.card,
-    padding: 14,
-    borderWidth: 1,
-    marginRight: 12,
-  },
-  studyGroupHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  studyGroupAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    marginRight: 10,
-  },
-  studyGroupAvatarFallback: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  studyGroupAvatarText: {
-    fontSize: 22,
-  },
-  studyGroupInfo: {
-    flex: 1,
-  },
-  studyGroupName: {
-    fontSize: 14.5,
-    fontWeight: "700",
-    marginBottom: 2,
-  },
-  studyGroupSubject: {
-    fontSize: 12.5,
-  },
-  bookmarkButton: {
-    padding: 4,
-  },
-  studyGroupDetails: {
-    gap: 7,
-  },
-  studyGroupDetail: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-  studyGroupDetailText: {
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  bottomPadding: {
-    height: 30,
+  eventCard: {
+    width: 272,
   },
 });

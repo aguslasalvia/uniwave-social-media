@@ -12,6 +12,7 @@ interface TypedDateInputProps {
   editable?: boolean;
   showLabel?: boolean;
   valid?: boolean;
+  future?: boolean; // accepts dates from today on instead of past ones
 }
 
 const toDisplay = (value: string) => value.split("-").reverse().join("/");
@@ -24,13 +25,15 @@ const mask = (text: string) => {
     .join("/");
 };
 
-/** YYYY-MM-DD if the text is a real past date, or an empty string. */
-const parse = (text: string) => {
+/** YYYY-MM-DD if the text is a real date in range, or an empty string. */
+const parse = (text: string, future: boolean) => {
   const [day, month, year] = text.split("/").map(Number);
   if (text.length !== 10 || year < 1900) return "";
   const date = new Date(year, month - 1, day);
   const exists = date.getMonth() === month - 1 && date.getDate() === day;
-  if (!exists || date > new Date()) return "";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!exists || (future ? date < today : date > now)) return "";
   return text.split("/").reverse().join("-");
 };
 
@@ -39,6 +42,7 @@ export function TypedDateInput({
   placeholder,
   value,
   onChangeText,
+  future = false,
   ...inputProps
 }: TypedDateInputProps) {
   const [text, setText] = useState(toDisplay(value));
@@ -50,7 +54,7 @@ export function TypedDateInput({
   const handleChange = (typed: string) => {
     const masked = mask(typed);
     setText(masked);
-    onChangeText(parse(masked));
+    onChangeText(parse(masked, future));
   };
 
   return (

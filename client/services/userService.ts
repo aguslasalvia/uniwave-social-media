@@ -1,4 +1,4 @@
-import { PublicProfile, UserProfile } from "@/core/User";
+import { PublicProfile, UserProfile, UserSummary } from "@/core/User";
 import { setUserProfile } from "@/hooks/useUserProfile";
 import api from "@/utils/api";
 import { getErrorMessage } from "@/utils/errors";
@@ -66,6 +66,16 @@ export const userService = {
   async getPublicProfile(userId: string): Promise<PublicProfile> {
     const response = await api.get("/user/profile", { params: { id: userId } });
     return response.data;
+  },
+
+  async search(query: string): Promise<UserSummary[]> {
+    const response = await api.get("/user/search", { params: { q: query } });
+    return response.data ?? [];
+  },
+
+  async getSuggested(): Promise<UserSummary[]> {
+    const response = await api.get("/user/suggested");
+    return response.data ?? [];
   },
 
   async follow(userId: string) {

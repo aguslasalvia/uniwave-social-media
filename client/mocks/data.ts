@@ -1,3 +1,4 @@
+import { Event } from "@/core/Event";
 import { Comment, Post, PostAuthor } from "@/core/Post";
 import { PublicProfile, UserProfile } from "@/core/User";
 
@@ -105,6 +106,25 @@ export const users: MockUser[] = [
   },
 ];
 
+const newUsers: [string, string, number, string][] = [
+  ["Camila Núñez", "cami.nunez", 0, "Bioquímica"],
+  ["Joaquín Silva", "joacosilva", 1, "Ingeniería Eléctrica"],
+  ["Martina López", "martilopez", 3, "Diseño Gráfico"],
+];
+newUsers.forEach(([fullName, username, university, career], i) =>
+  users.push({
+    id: `mock-user-${users.length + 1}`,
+    username,
+    fullName,
+    university: universities[university].name,
+    career,
+    avatar: photo(`uw-avatar-new-${i}`, "96/96"),
+    followers: 5 + i * 9,
+    following: 12 + i * 4,
+    ...relations.none,
+  }),
+);
+
 export const toAuthor = (user: MockUser | UserProfile): PostAuthor => ({
   id: user.id,
   username: user.username,
@@ -153,3 +173,49 @@ export const posts: Post[] = Array.from({ length: 48 }, (_, i) => {
     cursor: id,
   };
 });
+
+// Some days from now, at the given hour
+const at = (days: number, hour: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return Math.floor(date.setHours(hour, 0, 0, 0) / 1000);
+};
+
+// Soonest first
+export const events: Event[] = [
+  {
+    id: "mock-event-0",
+    title: "Repaso para el parcial de Orgánica",
+    description:
+      "Nos juntamos a hacer ejercicios de parciales viejos. Traé los tuyos y algo para el mate.",
+    location: "Biblioteca de Facultad de Química",
+    imageUrl: "",
+    startsAt: at(1, 18),
+    organizer: toAuthor(users[0]),
+    attendees: 7,
+    attending: true,
+  },
+  {
+    id: "mock-event-1",
+    title: "Hackathon universitaria",
+    description:
+      "48 horas para armar algo desde cero. Equipos de hasta cuatro, no hace falta saber programar.",
+    location: "Aula Magna, Facultad de Ingeniería",
+    imageUrl: photo("uw-event-1", "800/400"),
+    startsAt: at(5, 9),
+    organizer: toAuthor(users[1]),
+    attendees: 156,
+    attending: false,
+  },
+  {
+    id: "mock-event-2",
+    title: "Fútbol 5 entre facultades",
+    description: "",
+    location: "Canchas del Parque Rodó",
+    imageUrl: "",
+    startsAt: at(8, 20),
+    organizer: toAuthor(me),
+    attendees: 1,
+    attending: true,
+  },
+];

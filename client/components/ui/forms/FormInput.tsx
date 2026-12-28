@@ -128,6 +128,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0, // web: lets it shrink in narrow fields
     height: "100%",
     fontSize: 15,
     fontWeight: "500",

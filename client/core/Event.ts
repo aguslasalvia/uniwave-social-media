@@ -1,55 +1,31 @@
+import { PostAuthor } from "@/core/Post";
+
 export interface Event {
   id: string;
   title: string;
   description: string;
-  date: string;
-  time: string;
   location: string;
+  imageUrl: string; // empty without an image
+  startsAt: number; // unix seconds
+  organizer: PostAuthor;
   attendees: number;
-  image: string;
-  category: string;
-  organizerId: string;
-  organizer: {
-    name: string;
-    avatar: string;
-    university: string;
-  };
-  createdAt: string;
-  updatedAt: string;
+  attending: boolean;
 }
 
 export interface CreateEventForm {
   title: string;
   description: string;
-  date: string;
-  time: string;
   location: string;
-  category: string;
-  image?: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  image: string | null; // local uri
 }
 
-export interface EventForm {
-  title: string;
-  description: string;
-  date: string;
-  time: string;
-  location: string;
-  category: string;
-  imageUrl?: string;
-  pickedImage?: string;
-}
-
-export interface EventAttendance {
-  id: string;
-  eventId: string;
-  userId: string;
-  status: "attending" | "maybe" | "not_attending";
-  createdAt: string;
-}
-
-export interface EventCategory {
-  id: string;
-  name: string;
-  color: string;
-  icon: string;
-}
+export const initialEventForm: CreateEventForm = {
+  title: "",
+  description: "",
+  location: "",
+  date: "",
+  time: "",
+  image: null,
+};

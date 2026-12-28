@@ -1,26 +1,16 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import { Radius } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
+import { usePulse } from "@/hooks/usePulse";
 
 /** Empty card with the outline of a PostCard while the posts load. */
 export function SkeletonPost({ withImage = false }: { withImage?: boolean }) {
   const colors = useColors();
-  const opacity = useSharedValue(0.5);
+  const pulse = usePulse();
   const bone = { backgroundColor: colors.border };
-
-  useEffect(() => {
-    opacity.value = withRepeat(withTiming(1, { duration: 800 }), -1, true);
-  }, [opacity]);
-
-  const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   return (
     <Animated.View

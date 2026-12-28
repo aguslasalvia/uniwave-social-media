@@ -4,9 +4,11 @@ import {
   InternalAxiosRequestConfig,
 } from "axios";
 
+import { Event } from "@/core/Event";
 import { Post, POSTS_PAGE_SIZE } from "@/core/Post";
 import {
   comments,
+  events,
   me,
   posts,
   theme,
@@ -81,6 +83,30 @@ const setFollow = (userId: string, followed: boolean): MockReply => {
   if (user.followedByMe !== followed) {
     user.followedByMe = followed;
     user.followers += followed ? 1 : -1;
+  }
+  return [200];
+};
+
+// Same rules as the API: every word has to appear, ignoring accents.
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+const matches = (search: string | undefined, ...texts: string[]) => {
+  const text = plain(texts.join(" "));
+  return plain(search ?? "")
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+};
+
+const setAttendance = (eventId: string, attending: boolean): MockReply => {
+  const event = events.find(({ id }) => id === eventId);
+  if (!event) return [404];
+  if (event.attending !== attending) {
+    event.attending = attending;
+    event.attendees += attending ? 1 : -1;
   }
   return [200];
 };
@@ -175,8 +201,60 @@ const routes: Record<string, (request: MockRequest) => MockReply> = {
       },
     ];
   },
+  "GET /user/search": ({ query }) => [
+    200,
+    users.filter((user) =>
+      matches(
+        query.q,
+        user.fullName,
+        user.username,
+        user.career,
+        user.university,
+      ),
+    ),
+  ],
+  "GET /user/suggested": () => [
+    200,
+    users
+      .filter((user) => !user.followedByMe)
+      .sort((a, b) => Number(b.followsMe) - Number(a.followsMe)),
+  ],
   "POST /user/follow": ({ body }) => setFollow(body.user_id, true),
   "DELETE /user/unfollow": ({ body }) => setFollow(body.user_id, false),
+  "GET /events/upcoming": ({ query }) => [
+    200,
+    events.filter((event) =>
+      matches(query.q, event.title, event.description, event.location),
+    ),
+  ],
+  "POST /events/create": ({ body }) => {
+    const startsAt = Date.parse(readForm(body, "startsAt").text) / 1000;
+    if (!(startsAt > nowInSeconds())) return [400];
+    const event: Event = {
+      id: newId(),
+      title: readForm(body, "title").text,
+      description: readForm(body, "description").text,
+      location: readForm(body, "location").text,
+      imageUrl: readForm(body, "image").uri ?? "",
+      startsAt,
+      organizer: toAuthor(me),
+      attendees: 1,
+      attending: true,
+    };
+    events.push(event);
+    events.sort((a, b) => a.startsAt - b.startsAt);
+    return [201, { id: event.id }];
+  },
+  "POST /events/attend": ({ body }) => setAttendance(body.event_id, true),
+  "DELETE /events/leave": ({ body }) => setAttendance(body.event_id, false),
+  "DELETE /events/delete": ({ body }) => {
+    const index = events.findIndex(({ id }) => id === body.event_id);
+    if (index < 0) return [404];
+    if (events[index].organizer.id !== me.id) return [403];
+    events.splice(index, 1);
+    return [200];
+  },
+
   "PATCH /user/update": ({ body }) => {
     const { email, password, oldPassword, ...changes } = body;
     if (password && !oldPassword) return [400];

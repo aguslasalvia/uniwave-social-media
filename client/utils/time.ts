@@ -11,3 +11,21 @@ export function timeAgo(unixSeconds: number): string {
   const date = new Date(unixSeconds * 1000);
   return date.toLocaleDateString("es-UY", { day: "numeric", month: "short" });
 }
+
+const DAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MONTHS = [
+  "ene", "feb", "mar", "abr", "may", "jun",
+  "jul", "ago", "set", "oct", "nov", "dic",
+];
+
+// Parts of an event's date, in the phone's time zone.
+export function eventDate(unixSeconds: number) {
+  const date = new Date(unixSeconds * 1000);
+  const minutes = date.getMinutes().toString().padStart(2, "0");
+  return {
+    weekday: DAYS[date.getDay()],
+    day: date.getDate(),
+    month: MONTHS[date.getMonth()],
+    time: `${date.getHours()}:${minutes}`,
+  };
+}

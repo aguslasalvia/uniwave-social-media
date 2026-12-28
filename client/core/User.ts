@@ -79,6 +79,12 @@ export interface PublicProfile {
   isFriend: boolean;
 }
 
+// A user in a list of people.
+export type UserSummary = Omit<
+  PublicProfile,
+  "posts" | "followers" | "following" | "isFriend"
+>;
+
 export interface UserPostInfo {
   id: string;
   username: string;

@@ -7,10 +7,14 @@ import (
 	"uniwave/internal/core"
 	"uniwave/internal/dto"
 	"uniwave/internal/interfaces"
+	"uniwave/internal/utils"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// postsPageSize is how many posts a page has. A shorter page is the last one.
+const postsPageSize = 20
 
 // visibleTo limits a posts query to the ones the user is allowed to see.
 func visibleTo(userID string) func(*gorm.DB) *gorm.DB {
@@ -112,49 +116,53 @@ func UnlikePost(ctx context.Context, postID, userID string) error {
 		Delete(&core.Like{}).Error
 }
 
-// GetLatestPosts returns the most recent posts the user can see.
-func GetLatestPosts(ctx context.Context, currentUserID string) ([]dto.PostResponseDTO, error) {
-	return latestPosts(config.DB.WithContext(ctx), currentUserID)
+// GetLatestPosts returns a page of the most recent posts the user can see.
+func GetLatestPosts(ctx context.Context, currentUserID string, before *utils.PostCursor) ([]dto.PostResponseDTO, error) {
+	return latestPosts(ctx, config.DB.WithContext(ctx), currentUserID, before)
 }
 
-// GetUserPosts returns the author's most recent posts the current user can see.
-func GetUserPosts(ctx context.Context, authorID, currentUserID string) ([]dto.PostResponseDTO, error) {
+// GetUserPosts returns a page of the author's most recent posts the current user
+// can see.
+func GetUserPosts(ctx context.Context, authorID, currentUserID string, before *utils.PostCursor) ([]dto.PostResponseDTO, error) {
 	if _, err := FindActiveUser(ctx, authorID); err != nil {
 		return nil, err
 	}
-	return latestPosts(config.DB.WithContext(ctx).Where("posts.author_id = ?", authorID), currentUserID)
+	query := config.DB.WithContext(ctx).Where("posts.author_id = ?", authorID)
+	return latestPosts(ctx, query, currentUserID, before)
 }
 
 // latestPosts runs the query limited to what the user can see and enriches each
-// post: author, images, the current user's like state and the comment count.
-func latestPosts(query *gorm.DB, currentUserID string) ([]dto.PostResponseDTO, error) {
+// post: author, images, the current user's like state and the like and comment
+// counts. Only posts older than the before cursor are returned, if there is one.
+func latestPosts(ctx context.Context, query *gorm.DB, currentUserID string, before *utils.PostCursor) ([]dto.PostResponseDTO, error) {
+	if before != nil {
+		query = query.Where("(posts.created_at, posts.id) < (?, ?)", before.CreatedAt, before.ID)
+	}
+
 	var posts []core.Post
 	err := query.
 		Scopes(visibleTo(currentUserID)).
 		Preload("Author").
 		Preload("Author.University").
 		Preload("Images").
-		Preload("Likes").
-		Preload("Comments").
-		Order("created_at desc").
-		Limit(20).
+		Order("posts.created_at desc, posts.id desc").
+		Limit(postsPageSize).
 		Find(&posts).Error
+	if err != nil {
+		return nil, err
+	}
+
+	postIDs := make([]string, 0, len(posts))
+	for _, post := range posts {
+		postIDs = append(postIDs, post.ID)
+	}
+	counts, err := countInteractions(ctx, postIDs, currentUserID)
 	if err != nil {
 		return nil, err
 	}
 
 	result := make([]dto.PostResponseDTO, 0, len(posts))
 	for _, post := range posts {
-		// IDs of everyone who liked it + whether the current user is among them.
-		likeIDs := make([]string, 0, len(post.Likes))
-		likedByMe := false
-		for _, like := range post.Likes {
-			likeIDs = append(likeIDs, like.UserID)
-			if like.UserID == currentUserID {
-				likedByMe = true
-			}
-		}
-
 		images := make([]string, 0, len(post.Images))
 		for _, img := range post.Images {
 			images = append(images, img.URL)
@@ -167,14 +175,67 @@ func latestPosts(query *gorm.DB, currentUserID string) ([]dto.PostResponseDTO, e
 			CreatedAt:     post.CreatedAt.Unix(),
 			Privacy:       post.Privacy,
 			Author:        authorDTO(post.Author),
-			Likes:         likeIDs,
-			LikesCount:    len(likeIDs),
-			LikedByMe:     likedByMe,
-			CommentsCount: len(post.Comments),
+			LikesCount:    counts[post.ID].Likes,
+			LikedByMe:     counts[post.ID].LikedByMe,
+			CommentsCount: counts[post.ID].Comments,
+			Cursor:        utils.PostCursor{CreatedAt: post.CreatedAt, ID: post.ID}.String(),
 		})
 	}
 
 	return result, nil
+}
+
+type postCounts struct {
+	Likes     int64
+	LikedByMe bool
+	Comments  int64
+}
+
+// countInteractions counts the likes and comments of the posts in the database,
+// without loading them. Posts without any are left out of the map.
+func countInteractions(ctx context.Context, postIDs []string, currentUserID string) (map[string]postCounts, error) {
+	counts := make(map[string]postCounts, len(postIDs))
+	if len(postIDs) == 0 {
+		return counts, nil
+	}
+	db := config.DB.WithContext(ctx)
+
+	var likes []struct {
+		PostID    string
+		Total     int64
+		LikedByMe bool
+	}
+	err := db.Model(&core.Like{}).
+		Select("post_id, COUNT(*) AS total, BOOL_OR(user_id = ?) AS liked_by_me", currentUserID).
+		Where("post_id IN ?", postIDs).
+		Group("post_id").
+		Scan(&likes).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range likes {
+		counts[row.PostID] = postCounts{Likes: row.Total, LikedByMe: row.LikedByMe}
+	}
+
+	var comments []struct {
+		PostID string
+		Total  int64
+	}
+	err = db.Model(&core.Comment{}).
+		Select("post_id, COUNT(*) AS total").
+		Where("post_id IN ?", postIDs).
+		Group("post_id").
+		Scan(&comments).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range comments {
+		count := counts[row.PostID]
+		count.Comments = row.Total
+		counts[row.PostID] = count
+	}
+
+	return counts, nil
 }
 
 // authorDTO builds the public author info from the preloaded user.

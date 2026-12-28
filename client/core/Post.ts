@@ -13,7 +13,6 @@ export interface Post {
   imageUrl: string[];
   createdAt: number;
   privacy: string;
-  likes: string[];
   likesCount: number;
   likedByMe: boolean;
   comments: number;

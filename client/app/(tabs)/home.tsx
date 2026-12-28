@@ -56,7 +56,6 @@ const mockPost = (
     : [],
   createdAt: Math.floor(Date.now() / 1000) - hoursAgo * 3600,
   privacy: "public",
-  likes: Array.from({ length: likes }, (_, i) => `mock-like-${i}`),
   likesCount: likes,
   likedByMe: false,
   comments,
@@ -156,9 +155,7 @@ export default function HomeScreen() {
           ? {
               ...p,
               likedByMe: !liked,
-              likes: liked
-                ? p.likes.slice(0, Math.max(0, p.likes.length - 1))
-                : [...p.likes, "__me__"],
+              likesCount: p.likesCount + (liked ? -1 : 1),
             }
           : p,
       ),
@@ -239,7 +236,7 @@ export default function HomeScreen() {
             <PostCard
               user={item.user}
               content={item.content}
-              likes={item.likes}
+              likesCount={item.likesCount}
               comments={item.comments}
               likedByMe={item.likedByMe}
               image={item.imageUrl}

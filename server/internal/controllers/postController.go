@@ -156,9 +156,29 @@ func (pc *PostController) UnlikePost(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "post unliked"})
 }
 
+// beforeCursor reads the optional "before" parameter. If it is invalid it answers
+// 400 and returns false.
+func beforeCursor(c *gin.Context) (*utils.PostCursor, bool) {
+	value := c.Query("before")
+	if value == "" {
+		return nil, true
+	}
+	cursor, err := utils.ParsePostCursor(value)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid 'before' parameter"})
+		return nil, false
+	}
+	return &cursor, true
+}
+
 func (pc *PostController) GetLatestPost(c *gin.Context) {
 	userID := c.GetString("user_id")
-	posts, err := models.GetLatestPosts(c.Request.Context(), userID)
+	before, ok := beforeCursor(c)
+	if !ok {
+		return
+	}
+
+	posts, err := models.GetLatestPosts(c.Request.Context(), userID, before)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not retrieve any posts"})
 		return
@@ -167,7 +187,7 @@ func (pc *PostController) GetLatestPost(c *gin.Context) {
 	c.JSON(http.StatusOK, posts)
 }
 
-// GetUserPosts returns the latest posts of one user.
+// GetUserPosts returns a page of the latest posts of one user.
 func (pc *PostController) GetUserPosts(c *gin.Context) {
 	var query dto.UserQueryDTO
 	if err := c.ShouldBindQuery(&query); err != nil {
@@ -175,7 +195,12 @@ func (pc *PostController) GetUserPosts(c *gin.Context) {
 		return
 	}
 
-	posts, err := models.GetUserPosts(c.Request.Context(), query.ID, c.GetString("user_id"))
+	before, ok := beforeCursor(c)
+	if !ok {
+		return
+	}
+
+	posts, err := models.GetUserPosts(c.Request.Context(), query.ID, c.GetString("user_id"), before)
 	if handleModelError(c, err) {
 		return
 	}

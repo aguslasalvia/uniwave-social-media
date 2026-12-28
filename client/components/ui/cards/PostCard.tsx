@@ -18,7 +18,7 @@ import { timeAgo } from "@/utils/time";
 interface PostCardProps {
   user?: PostAuthor;
   content: string;
-  likes?: string[];
+  likesCount?: number;
   comments?: number;
   likedByMe?: boolean;
   image?: string[];
@@ -32,7 +32,7 @@ interface PostCardProps {
 export function PostCard({
   user,
   content,
-  likes,
+  likesCount = 0,
   comments,
   likedByMe = false,
   image,
@@ -44,7 +44,6 @@ export function PostCard({
 }: PostCardProps) {
   const colors = useColors();
 
-  const likesCount = likes?.length ?? 0;
   const commentsCount = comments ?? 0;
   const displayName = user?.fullName || user?.username || "Usuario";
   const firstImage = image && image.length > 0 ? image[0] : null;

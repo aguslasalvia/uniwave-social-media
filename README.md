@@ -98,6 +98,10 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | GET | `/settings/` | ✅ | Configuración del usuario |
 | GET | `/universities/all` | — | Universidades activas |
 
+> El feed y los posts de un usuario vienen en páginas de 20. Para pedir la
+> siguiente, mandá `before` con el `cursor` del último post recibido. Una página
+> con menos de 20 posts es la última.
+
 > Las imágenes se suben a MinIO y se sirven por su URL pública
 > (`MINIO_PUBLIC_URL`). Los buckets `avatars` y `posts` se crean
 > automáticamente con política de lectura pública al iniciar el servidor.

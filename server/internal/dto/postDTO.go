@@ -22,10 +22,10 @@ type PostResponseDTO struct {
 	CreatedAt     int64     `json:"createdAt"`
 	Privacy       string    `json:"privacy"`
 	Author        AuthorDTO `json:"user"`
-	Likes         []string  `json:"likes"`
-	LikesCount    int       `json:"likesCount"`
+	LikesCount    int64     `json:"likesCount"`
 	LikedByMe     bool      `json:"likedByMe"`
-	CommentsCount int       `json:"comments"`
+	CommentsCount int64     `json:"comments"`
+	Cursor        string    `json:"cursor"` // send the last one as "before" to get the next page
 }
 
 type PostUpdateDTO struct {

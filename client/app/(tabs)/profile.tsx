@@ -1,15 +1,8 @@
-import { useFocusEffect } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import { router, useFocusEffect } from "expo-router";
+import { CalendarDays, Settings, Share2, Waves } from "lucide-react-native";
+import React, { useCallback, useState } from "react";
 import {
-  CalendarDays,
-  LogOut,
-  Settings,
-  Share2,
-  Users,
-  Waves,
-} from "lucide-react-native";
-import React, { useCallback, useMemo, useState } from "react";
-import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,40 +15,46 @@ import {
   CommentsModal,
   EditProfileModal,
   EmptyState,
+  EventCard,
+  EventModal,
   GhostButton,
   PostCard,
   PostOptionsModal,
   ProfileCard,
+  SettingsModal,
+  SkeletonPost,
+  useToast,
 } from "@/components";
 import { withAlpha } from "@/constants/Colors";
 import { Fonts, Radius } from "@/constants/Design";
 import { Post } from "@/core/Post";
-import { authService } from "@/services/authService";
-import { postService } from "@/services/postService";
-import { userService } from "@/services/userService";
 import { useColors } from "@/hooks/useColors";
+import { useEventList } from "@/hooks/useEventList";
+import { useOpenProfile } from "@/hooks/useOpenProfile";
 import { usePostList } from "@/hooks/usePostList";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { eventService } from "@/services/eventService";
+import { postService } from "@/services/postService";
+import { userService, UserStats } from "@/services/userService";
+import { shareProfile } from "@/utils/share";
 
-const profileTabs: { key: string; label: string }[] = [
-  { key: "posts", label: "Posts" },
+const TABS = [
+  { key: "posts", label: "Publicaciones" },
   { key: "events", label: "Eventos" },
-  { key: "groups", label: "Grupos" },
 ];
 
 export default function ProfileScreen() {
   const [activeTab, setActiveTab] = useState("posts");
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [userStats, setUserStats] = useState({
-    posts: 0,
-    followers: 0,
-    following: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [stats, setStats] = useState<UserStats>();
   const colors = useColors();
-  const userProfile = useUserProfile();
+  const { showToast } = useToast();
+  const profile = useUserProfile();
+  const openProfile = useOpenProfile();
 
-  const userId = userProfile?.id;
+  const userId = profile?.id;
   const fetchPage = useCallback(
     async (before?: string) =>
       userId ? postService.fetchUserPosts(userId, before) : [],
@@ -75,253 +74,263 @@ export default function ProfileScreen() {
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
 
-  // The tab stays mounted, so reload on focus to reflect new posts and follows.
+  const { events, setEvents, toggleAttendance, removeEvent } = useEventList();
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [openEventId, setOpenEventId] = useState<string | null>(null);
+
+  const loadEvents = useCallback(async () => {
+    try {
+      setEvents(await eventService.fetchMine());
+    } catch {
+      showToast("No se pudieron cargar tus eventos", "error");
+    }
+    setEventsLoading(false);
+  }, [setEvents, showToast]);
+
+  // The tab stays mounted, so reload on focus to reflect what changed elsewhere.
   useFocusEffect(
     useCallback(() => {
-      const loadStats = async () => {
-        setUserStats(await userService.getUserStats());
-        setLoading(false);
-      };
-      loadStats();
+      userService.getUserStats().then(setStats);
       refresh();
-    }, [refresh]),
+      loadEvents();
+    }, [loadEvents, refresh]),
   );
 
-  // Memoized because the edit form resets whenever it receives a new object.
-  const initialData = useMemo(
-    () =>
-      userProfile && {
-        id: userProfile.id,
-        name: userProfile.fullName,
-        username: userProfile.username,
-        email: userProfile.email,
-        phone: userProfile.phone,
-        dateOfBirth: userProfile.dateOfBirth.split("T")[0],
-        university: userProfile.university,
-        career: userProfile.career,
-      },
-    [userProfile],
-  );
+  if (!profile) return null; // logging out
 
   const handlePostDeleted = (postId: string) => {
     removePost(postId);
-    setUserStats((prev) => ({ ...prev, posts: prev.posts - 1 }));
+    setStats((prev) => prev && { ...prev, posts: prev.posts - 1 });
   };
 
-  const handleOpenEditModal = () => {
-    if (userProfile) {
-      setShowEditModal(true);
+  const handleAvatarPress = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (result.canceled) return;
+      setUploadingAvatar(true);
+      await userService.uploadAvatar(result.assets[0].uri);
+      showToast("Foto actualizada", "success");
+      await refresh(); // the posts show it too
+    } catch (error: any) {
+      showToast(error.message, "error");
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert("Cerrar sesión", "¿Seguro que quieres salir?", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Cerrar sesión",
-        style: "destructive",
-        onPress: () => authService.logout(),
-      },
-    ]);
+  const handleShare = async () => {
+    if (!(await shareProfile(profile))) {
+      showToast("No se pudo compartir desde este dispositivo", "error");
+    }
+  };
+
+  const openConnections = (list: "followers" | "following") =>
+    router.push({
+      pathname: "/user/connections",
+      params: { id: profile.id, list },
+    });
+
+  const openOrganizer = (organizerId: string) => {
+    setOpenEventId(null);
+    openProfile(organizerId);
+  };
+
+  const renderPosts = () => {
+    if (postsLoading) {
+      return (
+        <>
+          <SkeletonPost />
+          <SkeletonPost withImage />
+        </>
+      );
+    }
+    if (!posts.length) {
+      return (
+        <EmptyState
+          icon={Waves}
+          title="Todavía no publicaste nada"
+          subtitle="Tus publicaciones van a aparecer acá"
+        />
+      );
+    }
+    return (
+      <>
+        {posts.map((post) => (
+          <PostCard
+            key={post.id}
+            post={post}
+            onLike={() => toggleLike(post)}
+            onComment={() => setCommentsPostId(post.id)}
+            onMore={() => setOptionsPost(post)}
+          />
+        ))}
+        {hasMore && <GhostButton title="Ver más" onPress={loadMore} />}
+      </>
+    );
+  };
+
+  const renderEvents = () => {
+    if (eventsLoading) return <SkeletonPost withImage />;
+    if (!events.length) {
+      return (
+        <>
+          <EmptyState
+            icon={CalendarDays}
+            title="No tenés eventos próximos"
+            subtitle="Acá van a estar los que organices y a los que te anotes"
+          />
+          <GhostButton
+            title="Ver eventos en Explorar"
+            onPress={() => router.navigate("/(tabs)/explore")}
+          />
+        </>
+      );
+    }
+    return events.map((event) => (
+      <EventCard
+        key={event.id}
+        event={event}
+        onPress={() => setOpenEventId(event.id)}
+        onToggleAttendance={() => toggleAttendance(event)}
+      />
+    ));
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        {loading ? (
-          <View style={styles.loadingContainer}>
-            <Text style={[styles.loadingText, { color: colors.text }]}>
-              Cargando perfil...
-            </Text>
-          </View>
-        ) : (
-          <>
-            {/* Header */}
-            <View style={styles.header}>
-              <Text style={[styles.headerTitle, { color: colors.text }]}>
-                Perfil
-              </Text>
-              <View style={styles.headerActions}>
-                <TouchableOpacity
-                  style={styles.headerButton}
-                  onPress={handleOpenEditModal}
-                  accessibilityLabel="Ajustes"
-                >
-                  <Settings
-                    size={22}
-                    color={colors.textMuted}
-                    strokeWidth={1.8}
-                  />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.headerButton}
-                  onPress={handleLogout}
-                  accessibilityLabel="Cerrar sesión"
-                >
-                  <LogOut size={22} color={colors.danger} strokeWidth={1.8} />
-                </TouchableOpacity>
-              </View>
-            </View>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={["top", "left", "right"]}
+    >
+      <View style={styles.header}>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Perfil</Text>
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={() => setSettingsOpen(true)}
+          accessibilityLabel="Ajustes"
+        >
+          <Settings size={22} color={colors.textMuted} strokeWidth={1.8} />
+        </TouchableOpacity>
+      </View>
 
-            <ScrollView
-              style={styles.content}
-              showsVerticalScrollIndicator={false}
-            >
-              <ProfileCard
-                fullName={userProfile?.fullName ?? "Cargando..."}
-                username={userProfile?.username ?? "usuario"}
-                career={userProfile?.career ?? "Carrera"}
-                university={userProfile?.university ?? "Universidad"}
-                avatar={userProfile?.avatar}
-                posts={userStats.posts}
-                followers={userStats.followers}
-                following={userStats.following}
-              />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <ProfileCard
+          fullName={profile.fullName}
+          username={profile.username}
+          career={profile.career}
+          university={profile.university}
+          avatar={profile.avatar}
+          posts={stats?.posts}
+          followers={stats?.followers}
+          following={stats?.following}
+          onAvatarPress={handleAvatarPress}
+          uploadingAvatar={uploadingAvatar}
+          onFollowersPress={() => openConnections("followers")}
+          onFollowingPress={() => openConnections("following")}
+        />
 
-              {/* Actions */}
-              <View style={styles.actionButtons}>
-                <GhostButton
-                  title="Editar perfil"
-                  onPress={handleOpenEditModal}
-                  style={styles.editButton}
-                />
-                <TouchableOpacity
-                  style={[
-                    styles.shareButton,
-                    { borderColor: withAlpha(colors.tint, 0.25) },
-                  ]}
-                  accessibilityLabel="Compartir perfil"
-                >
-                  <Share2 size={18} color={colors.text} strokeWidth={1.8} />
-                </TouchableOpacity>
-              </View>
+        <View style={styles.actionButtons}>
+          <GhostButton
+            title="Editar perfil"
+            onPress={() => setEditing(true)}
+            style={styles.editButton}
+          />
+          <TouchableOpacity
+            style={[
+              styles.shareButton,
+              { borderColor: withAlpha(colors.tint, 0.25) },
+            ]}
+            onPress={handleShare}
+            accessibilityLabel="Compartir perfil"
+          >
+            <Share2 size={18} color={colors.text} strokeWidth={1.8} />
+          </TouchableOpacity>
+        </View>
 
-              {/* Tabs — the active one gets the landing's highlighter
-                  swipe behind its label instead of an underline. */}
-              <View
-                style={[styles.tabsRow, { borderBottomColor: colors.border }]}
+        {/* The active tab gets the landing's highlighter swipe behind its
+            label instead of an underline. */}
+        <View style={[styles.tabsRow, { borderBottomColor: colors.border }]}>
+          {TABS.map(({ key, label }) => {
+            const active = activeTab === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                style={styles.tab}
+                onPress={() => setActiveTab(key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
-                {profileTabs.map(({ key, label }) => {
-                  const active = activeTab === key;
-                  return (
-                    <TouchableOpacity
-                      key={key}
-                      style={styles.tab}
-                      onPress={() => setActiveTab(key)}
-                    >
-                      <View>
-                        {active && (
-                          <View
-                            style={[
-                              styles.tabSwipe,
-                              { backgroundColor: withAlpha(colors.tint, 0.35) },
-                            ]}
-                          />
-                        )}
-                        <Text
-                          style={[
-                            styles.tabLabel,
-                            active
-                              ? { color: colors.text, fontFamily: Fonts.display }
-                              : { color: colors.textMuted, fontWeight: "500" },
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {activeTab === "posts" && (
-                <View style={styles.posts}>
-                  {posts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      onLike={() => toggleLike(post)}
-                      onComment={() => setCommentsPostId(post.id)}
-                      onMore={() => setOptionsPost(post)}
-                    />
-                  ))}
-                  {hasMore && (
-                    <GhostButton
-                      title="Ver más"
-                      onPress={loadMore}
-                      style={styles.loadMore}
+                <View>
+                  {active && (
+                    <View
+                      style={[
+                        styles.tabSwipe,
+                        { backgroundColor: withAlpha(colors.tint, 0.35) },
+                      ]}
                     />
                   )}
-                  {!postsLoading && posts.length === 0 && (
-                    <EmptyState
-                      icon={Waves}
-                      title="Todavía no publicaste nada"
-                      subtitle="Tus publicaciones van a aparecer acá"
-                    />
-                  )}
+                  <Text
+                    style={[
+                      styles.tabLabel,
+                      active
+                        ? { color: colors.text, fontFamily: Fonts.display }
+                        : { color: colors.textMuted, fontWeight: "500" },
+                    ]}
+                  >
+                    {label}
+                  </Text>
                 </View>
-              )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-              {activeTab === "events" && (
-                <EmptyState
-                  icon={CalendarDays}
-                  title="Próximos eventos"
-                  subtitle="No tienes eventos programados"
-                />
-              )}
+        <View style={styles.list}>
+          {activeTab === "posts" ? renderPosts() : renderEvents()}
+        </View>
+      </ScrollView>
 
-              {activeTab === "groups" && (
-                <EmptyState
-                  icon={Users}
-                  title="Grupos de estudio"
-                  subtitle="No estás en ningún grupo activo"
-                />
-              )}
-
-              <View style={styles.bottomPadding} />
-            </ScrollView>
-
-            <CommentsModal
-              postId={commentsPostId}
-              onClose={() => setCommentsPostId(null)}
-              onCommentAdded={countNewComment}
-            />
-
-            <PostOptionsModal
-              post={optionsPost}
-              onClose={() => setOptionsPost(null)}
-              onUpdated={replacePost}
-              onDeleted={handlePostDeleted}
-            />
-
-            {/* Edit profile modal */}
-            {initialData && (
-              <EditProfileModal
-                visible={showEditModal}
-                onClose={() => setShowEditModal(false)}
-                initialData={initialData}
-              />
-            )}
-          </>
-        )}
-      </SafeAreaView>
-    </View>
+      <CommentsModal
+        postId={commentsPostId}
+        onClose={() => setCommentsPostId(null)}
+        onCommentAdded={countNewComment}
+      />
+      <PostOptionsModal
+        post={optionsPost}
+        onClose={() => setOptionsPost(null)}
+        onUpdated={replacePost}
+        onDeleted={handlePostDeleted}
+      />
+      <EventModal
+        event={events.find((event) => event.id === openEventId) ?? null}
+        onClose={() => setOpenEventId(null)}
+        onToggleAttendance={toggleAttendance}
+        onOrganizerPress={openOrganizer}
+        onDeleted={removeEvent}
+      />
+      <EditProfileModal
+        visible={editing}
+        onClose={() => setEditing(false)}
+        profile={profile}
+      />
+      <SettingsModal
+        visible={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        profile={profile}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  posts: {
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  loadMore: {
-    marginTop: 12,
-  },
   container: {
-    flex: 1,
-  },
-  safeArea: {
     flex: 1,
   },
   header: {
@@ -337,18 +346,19 @@ const styles = StyleSheet.create({
     fontSize: 26,
     letterSpacing: -0.8,
   },
-  headerActions: {
-    flexDirection: "row",
-    marginRight: -10,
-  },
   headerButton: {
     width: 42,
     height: 42,
+    marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
   },
   content: {
-    flex: 1,
+    paddingBottom: 30,
+  },
+  list: {
+    gap: 12,
+    paddingHorizontal: 16,
   },
   actionButtons: {
     flexDirection: "row",
@@ -391,17 +401,5 @@ const styles = StyleSheet.create({
     bottom: -1,
     borderRadius: 3,
     transform: [{ skewX: "-10deg" }, { rotate: "-0.8deg" }],
-  },
-  bottomPadding: {
-    height: 30,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingText: {
-    fontSize: 15,
-    fontWeight: "500",
   },
 });

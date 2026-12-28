@@ -24,6 +24,7 @@ import {
 import { Fonts } from "@/constants/Design";
 import { Post } from "@/core/Post";
 import { useColors } from "@/hooks/useColors";
+import { useOpenProfile } from "@/hooks/useOpenProfile";
 import { usePostList } from "@/hooks/usePostList";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { postService } from "@/services/postService";
@@ -50,6 +51,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const profile = useUserProfile();
+  const openProfile = useOpenProfile();
   const list = useRef<FlatList<Post[]>>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
@@ -80,14 +82,6 @@ export default function HomeScreen() {
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
-  };
-
-  const handleAuthorPress = (authorId: string) => {
-    if (authorId === profile?.id) {
-      router.push("/(tabs)/profile");
-    } else {
-      router.push({ pathname: "/user/[id]", params: { id: authorId } });
-    }
   };
 
   const name = profile?.fullName ?? "";
@@ -124,7 +118,7 @@ export default function HomeScreen() {
                 <PostCard
                   post={post}
                   compact={row.length > 1}
-                  onAuthorPress={() => handleAuthorPress(post.user.id)}
+                  onAuthorPress={() => openProfile(post.user.id)}
                   onLike={() => toggleLike(post)}
                   onComment={() => setCommentsPostId(post.id)}
                   onMore={

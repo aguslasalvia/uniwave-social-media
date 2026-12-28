@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, UserRound, Waves } from "lucide-react-native";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   StyleSheet,
   Text,
@@ -18,6 +17,8 @@ import {
   PostCard,
   PostOptionsModal,
   ProfileCard,
+  SkeletonPost,
+  SkeletonRow,
   SolidButton,
   useToast,
 } from "@/components";
@@ -93,6 +94,9 @@ export default function UserScreen() {
     }
   };
 
+  const openConnections = (list: "followers" | "following") =>
+    router.push({ pathname: "/user/connections", params: { id, list } });
+
   const relation = profile && relationText(profile);
 
   return (
@@ -112,7 +116,11 @@ export default function UserScreen() {
       </View>
 
       {profileLoading && (
-        <ActivityIndicator style={styles.loading} color={colors.tint} />
+        <View style={styles.loading}>
+          <SkeletonRow />
+          <SkeletonPost />
+          <SkeletonPost withImage />
+        </View>
       )}
 
       {!profileLoading && !profile && (
@@ -156,6 +164,8 @@ export default function UserScreen() {
                 posts={profile.posts}
                 followers={profile.followers}
                 following={profile.following}
+                onFollowersPress={() => openConnections("followers")}
+                onFollowingPress={() => openConnections("following")}
               />
               <View style={styles.follow}>
                 {profile.followedByMe ? (
@@ -229,7 +239,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
   },
   loading: {
-    marginTop: 48,
+    gap: 16,
+    paddingHorizontal: 20,
   },
   list: {
     paddingBottom: 40,

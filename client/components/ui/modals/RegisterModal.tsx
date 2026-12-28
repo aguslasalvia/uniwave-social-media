@@ -1,9 +1,6 @@
 import {
   ArrowLeft,
   AtSign,
-  Check,
-  ChevronDown,
-  GraduationCap,
   LibraryBig,
   Lock,
   Mail,
@@ -11,13 +8,11 @@ import {
   User,
   X,
 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,14 +24,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Floating, Reveal, Tide, WaveMark } from "@/components/ui/brand";
 import { SolidButton } from "@/components/ui/buttons";
-import { FormInput, TypedDateInput } from "@/components/ui/forms";
+import {
+  FormInput,
+  TypedDateInput,
+  UniversityPicker,
+} from "@/components/ui/forms";
 import { ToastHost, useToast } from "@/components/ui/toast";
-import { Fonts, Radius } from "@/constants/Design";
+import { Fonts } from "@/constants/Design";
 import { initialRegisterForm, RegisterForm } from "@/core/User";
 import { useColors } from "@/hooks/useColors";
 import { useKeyboardHeight } from "@/hooks/useKeyboardHeight";
+import { useUniversities } from "@/hooks/useUniversities";
 import { authService } from "@/services/authService";
-import { universityService } from "@/services/universityServices";
 import {
   DATE_ERROR,
   isUniversityEmail,
@@ -63,9 +62,7 @@ export function RegisterModal({
 }: RegisterModalProps) {
   const [form, setForm] = useState<RegisterForm>(initialRegisterForm);
   const [step, setStep] = useState(0);
-  const [universities, setUniversities] =
-    useState<{ id: string; name: string }[]>();
-  const [choosing, setChoosing] = useState(false); // the university
+  const universities = useUniversities(visible);
   const [isLoading, setIsLoading] = useState(false);
   // Set once the account exists: whether the activation email was sent
   const [result, setResult] = useState<{ emailSent: boolean } | null>(null);
@@ -74,16 +71,6 @@ export function RegisterModal({
   const { height } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
   const { showToast } = useToast();
-
-  useEffect(() => {
-    if (!visible || universities) return;
-    universityService
-      .getAllActiveUniversities()
-      .then((response) => setUniversities(response ?? []))
-      .catch(() =>
-        showToast("No se pudieron cargar las universidades", "error"),
-      );
-  }, [showToast, universities, visible]);
 
   const update = (field: keyof RegisterForm) => (value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -189,65 +176,13 @@ export function RegisterModal({
         autoCapitalize="words"
         valid={!!form.career.trim()}
       />,
-      <View key="university" style={styles.options}>
-        <Pressable
-          onPress={() => setChoosing(!choosing)}
-          disabled={isLoading}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: choosing }}
-          style={[
-            styles.option,
-            {
-              backgroundColor: colors.surface,
-              borderColor: choosing ? colors.tint : colors.border,
-            },
-          ]}
-        >
-          <GraduationCap
-            size={19}
-            color={choosing ? colors.tint : colors.textMuted}
-            strokeWidth={2}
-          />
-          <Text
-            style={[
-              styles.optionLabel,
-              { color: university ? colors.text : colors.textMuted },
-            ]}
-          >
-            {university?.name ?? "Facultad"}
-          </Text>
-          {university ? (
-            <Check size={18} color={colors.tint} strokeWidth={3} />
-          ) : (
-            <ChevronDown size={18} color={colors.textMuted} strokeWidth={2} />
-          )}
-        </Pressable>
-
-        {choosing && !universities && <ActivityIndicator color={colors.text} />}
-        {choosing &&
-          universities?.map(({ id, name }, i) => (
-            <Reveal key={id} delay={Math.min(i, 6) * 40}>
-              <Pressable
-                onPress={() => {
-                  update("university")(id);
-                  setChoosing(false);
-                }}
-                accessibilityRole="button"
-                style={[
-                  styles.option,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.tint,
-                  },
-                ]}
-              >
-                <Text style={[styles.optionLabel, { color: colors.text }]}>
-                  {name}
-                </Text>
-              </Pressable>
-            </Reveal>
-          ))}
-      </View>,
+      <UniversityPicker
+        key="university"
+        universities={universities}
+        selectedName={university?.name}
+        onSelect={({ id }) => update("university")(id)}
+        disabled={isLoading}
+      />,
     ],
     [
       <FormInput
@@ -441,24 +376,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 24,
     paddingVertical: 16,
-  },
-  options: {
-    gap: 8,
-  },
-  option: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 54,
-    borderRadius: Radius.action,
-    borderWidth: 1.5,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  optionLabel: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "500",
   },
   footer: {
     paddingHorizontal: 24,

@@ -6,3 +6,4 @@ export { EventModal } from "./EventModal";
 export { ModalHeader } from "./ModalHeader";
 export { RegisterModal } from "./RegisterModal";
 export { PostOptionsModal } from "./PostOptionsModal";
+export { SettingsModal } from "./SettingsModal";

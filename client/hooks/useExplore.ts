@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
-import { Event } from "@/core/Event";
-import { UserSummary } from "@/core/User";
+import { useEventList } from "@/hooks/useEventList";
+import { usePeopleList } from "@/hooks/usePeopleList";
 import { eventService } from "@/services/eventService";
 import { userService } from "@/services/userService";
 
@@ -11,8 +11,8 @@ const TYPING_PAUSE = 350; // ms without typing before searching
 /** People and events to discover, or the ones matching a search. */
 export function useExplore() {
   const [query, setQuery] = useState("");
-  const [people, setPeople] = useState<UserSummary[]>([]);
-  const [events, setEvents] = useState<Event[]>([]);
+  const { people, setPeople, toggleFollow } = usePeopleList();
+  const { events, setEvents, toggleAttendance, removeEvent } = useEventList();
   const [loading, setLoading] = useState(true);
   const { showToast } = useToast();
   const search = query.trim();
@@ -35,7 +35,7 @@ export function useExplore() {
       showToast("No se pudo cargar. Probá de nuevo.", "error");
     }
     setLoading(false);
-  }, [search, showToast]);
+  }, [search, setEvents, setPeople, showToast]);
 
   useEffect(() => {
     version.current++;
@@ -43,51 +43,6 @@ export function useExplore() {
     const timer = setTimeout(refresh, search ? TYPING_PAUSE : 0);
     return () => clearTimeout(timer);
   }, [refresh, search]);
-
-  const replacePerson = (person: UserSummary) =>
-    setPeople((prev) => prev.map((p) => (p.id === person.id ? person : p)));
-
-  const replaceEvent = (event: Event) =>
-    setEvents((prev) => prev.map((e) => (e.id === event.id ? event : e)));
-
-  // Both are optimistic updates, reverted on failure
-
-  const toggleFollow = async (person: UserSummary) => {
-    const followed = person.followedByMe;
-    replacePerson({ ...person, followedByMe: !followed });
-    try {
-      if (followed) {
-        await userService.unfollow(person.id);
-      } else {
-        await userService.follow(person.id);
-      }
-    } catch {
-      replacePerson(person);
-      showToast("No se pudo actualizar. Probá de nuevo.", "error");
-    }
-  };
-
-  const toggleAttendance = async (event: Event) => {
-    const { attending } = event;
-    replaceEvent({
-      ...event,
-      attending: !attending,
-      attendees: event.attendees + (attending ? -1 : 1),
-    });
-    try {
-      if (attending) {
-        await eventService.leave(event.id);
-      } else {
-        await eventService.attend(event.id);
-      }
-    } catch {
-      replaceEvent(event);
-      showToast("No se pudo actualizar. Probá de nuevo.", "error");
-    }
-  };
-
-  const removeEvent = (eventId: string) =>
-    setEvents((prev) => prev.filter((e) => e.id !== eventId));
 
   return {
     query,

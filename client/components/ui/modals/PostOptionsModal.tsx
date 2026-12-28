@@ -13,7 +13,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -29,6 +28,7 @@ import { Post } from "@/core/Post";
 import { useColors } from "@/hooks/useColors";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { postService } from "@/services/postService";
+import { shareText } from "@/utils/share";
 
 const PRIVACIES = [
   { value: "public", label: "Público", icon: Globe },
@@ -71,14 +71,10 @@ export function PostOptionsModal({
   const handleShare = async () => {
     if (!post) return;
     const name = post.user.fullName || post.user.username;
-    try {
-      await Share.share({ message: `${name} en UniWave: "${post.content}"` });
+    if (await shareText(`${name} en UniWave: "${post.content}"`)) {
       onClose();
-    } catch (error: any) {
-      // On web, closing the share dialog also ends up here
-      if (error?.name !== "AbortError") {
-        showToast("No se pudo compartir desde este dispositivo", "error");
-      }
+    } else {
+      showToast("No se pudo compartir desde este dispositivo", "error");
     }
   };
 

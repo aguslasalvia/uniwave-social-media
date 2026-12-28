@@ -1,3 +1,4 @@
+import { applyThemedColors } from "@/constants/Colors";
 import { PublicProfile, UserProfile, UserSummary } from "@/core/User";
 import { setUserProfile } from "@/hooks/useUserProfile";
 import api from "@/utils/api";
@@ -33,7 +34,13 @@ export const userService = {
   ): Promise<{ pendingEmail?: string }> {
     try {
       const response = await api.patch("/user/update", updateForm);
-      await setUserProfile(response.data.user);
+      const { user, theme } = response.data;
+      // Comes when the university changed: the app takes its colors
+      if (theme) {
+        await storage.setItem("theme", JSON.stringify(theme));
+        applyThemedColors(theme.light, theme.dark);
+      }
+      await setUserProfile(user);
       return { pendingEmail: response.data.pendingEmail };
     } catch (error) {
       throw new Error(
@@ -86,29 +93,44 @@ export const userService = {
     await api.delete("/user/unfollow", { data: { user_id: userId } });
   },
 
-  async uploadAvatar(uri: string): Promise<string | null> {
-    try {
-      const formData = new FormData();
-      formData.append("avatar", {
-        uri,
-        type: "image/jpeg",
-        name: "avatar.jpg",
-      } as any);
+  async getFollowers(userId: string): Promise<UserSummary[]> {
+    const response = await api.get("/user/followers", {
+      params: { id: userId },
+    });
+    return response.data ?? [];
+  },
 
+  async getFollowing(userId: string): Promise<UserSummary[]> {
+    const response = await api.get("/user/following", {
+      params: { id: userId },
+    });
+    return response.data ?? [];
+  },
+
+  async uploadAvatar(uri: string) {
+    const formData = new FormData();
+    formData.append("avatar", {
+      uri,
+      type: "image/jpeg",
+      name: "avatar.jpg",
+    } as any);
+
+    try {
       const response = await api.post("/user/avatar", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-
-      if (response.status === 200) {
-        if (response.data?.user) {
-          await setUserProfile(response.data.user);
-        }
-        return response.data?.avatar ?? null;
-      }
-      return null;
-    } catch (err) {
-      console.error("Error uploading avatar:", err);
-      return null;
+      await setUserProfile(response.data.user);
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          {
+            413: "La foto es demasiado pesada",
+            415: "Solo se aceptan imágenes JPEG, PNG o WebP",
+          },
+          "No se pudo cambiar la foto. Probá de nuevo.",
+        ),
+      );
     }
   },
 };

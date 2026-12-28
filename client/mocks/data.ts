@@ -5,7 +5,7 @@ import { PublicProfile, UserProfile } from "@/core/User";
 // Sample data for development (see USE_MOCKS in utils/config.ts). It lives in
 // memory: changes are lost when the app reloads.
 
-const photo = (seed: string, size: string) =>
+export const photo = (seed: string, size: string) =>
   `https://picsum.photos/seed/${seed}/${size}`;
 
 export const universities = [

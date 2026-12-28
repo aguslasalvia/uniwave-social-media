@@ -1,133 +1,72 @@
-import {
-  AtSign,
-  GraduationCap,
-  LibraryBig,
-  Lock,
-  Mail,
-  Phone,
-  User,
-} from "lucide-react-native";
+import { AtSign, LibraryBig, User } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, View } from "react-native";
-
-import { DateInput, FormInput } from "@/components/ui/forms";
-import { ModalHeader } from "@/components/ui/modals/ModalHeader";
-import { SectionLabel } from "@/components/ui/themed";
-import { ToastHost, useToast } from "@/components/ui/toast";
-import { userService } from "@/services/userService";
-import { useColors } from "@/hooks/useColors";
 import {
-  isUniversityEmail,
-  isValidPassword,
-  PASSWORD_ERROR,
-  UNIVERSITY_EMAIL_ERROR,
-} from "@/utils/validation";
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from "react-native";
+
+import { FormInput, UniversityPicker } from "@/components/ui/forms";
+import { ModalHeader } from "@/components/ui/modals/ModalHeader";
+import { ToastHost, useToast } from "@/components/ui/toast";
+import { UserProfile } from "@/core/User";
+import { useColors } from "@/hooks/useColors";
+import { useUniversities } from "@/hooks/useUniversities";
+import { userService } from "@/services/userService";
 
 interface EditProfileModalProps {
   visible: boolean;
   onClose: () => void;
-  initialData: {
-    id: string;
-    name: string;
-    username: string;
-    email: string;
-    phone: string;
-    dateOfBirth: string;
-    university: string;
-    career: string;
-  };
+  profile: UserProfile;
 }
 
+/** What everyone sees of the user. The private data is in SettingsModal. */
 export function EditProfileModal({
   visible,
   onClose,
-  initialData,
+  profile,
 }: EditProfileModalProps) {
   const colors = useColors();
   const { showToast } = useToast();
-
-  const [form, setForm] = useState({
-    id: initialData.id,
-    name: initialData.name,
-    username: initialData.username,
-    email: initialData.email,
-    currentPassword: "",
-    password: "",
-    confirmPassword: "",
-    phone: initialData.phone,
-    dateOfBirth: initialData.dateOfBirth,
-    university: initialData.university,
-    career: initialData.career,
-  });
+  const universities = useUniversities(visible);
+  const [form, setForm] = useState(profile);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setForm({
-      id: initialData.id,
-      name: initialData.name,
-      username: initialData.username,
-      email: initialData.email,
-      currentPassword: "",
-      password: "",
-      confirmPassword: "",
-      phone: initialData.phone,
-      dateOfBirth: initialData.dateOfBirth,
-      university: initialData.university,
-      career: initialData.career,
-    });
-  }, [initialData]);
+    if (visible) setForm(profile);
+  }, [profile, visible]);
 
-  const updateForm = (field: string, value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
+  const update =
+    (field: "fullName" | "username" | "career" | "university") =>
+    (value: string) =>
+      setForm((prev) => ({ ...prev, [field]: value }));
 
   const handleSave = async () => {
-    if (form.email !== initialData.email && !isUniversityEmail(form.email)) {
-      showToast(UNIVERSITY_EMAIL_ERROR, "error");
-      return;
-    }
-    if (form.password && !isValidPassword(form.password)) {
-      showToast(PASSWORD_ERROR, "error");
-      return;
-    }
-    if (form.password !== form.confirmPassword) {
-      showToast("Las contraseñas no coinciden", "error");
-      return;
-    }
-
-    const payload: any = {
-      id: form.id,
+    const changes = {
+      fullName: form.fullName.trim(),
+      username: form.username.trim(),
+      career: form.career.trim(),
+      // Only when it changed: the server looks it up by name
+      ...(form.university !== profile.university && {
+        university: form.university,
+      }),
     };
-
-    if (form.name !== initialData.name) payload.fullName = form.name;
-    if (form.username !== initialData.username)
-      payload.username = form.username;
-    if (form.email !== initialData.email) payload.email = form.email;
-    if (form.phone !== initialData.phone) payload.phone = form.phone;
-    if (form.dateOfBirth !== initialData.dateOfBirth) {
-      // The server expects an RFC3339 timestamp, not a bare YYYY-MM-DD date.
-      const [year, month, day] = form.dateOfBirth.split("-").map(Number);
-      payload.dateOfBirth = new Date(year, month - 1, day).toISOString();
+    if (!changes.fullName || !changes.username || !changes.career) {
+      showToast("Completá tu nombre, usuario y carrera", "error");
+      return;
     }
-    if (form.university !== initialData.university)
-      payload.university = form.university;
-    if (form.career !== initialData.career) payload.career = form.career;
-    if (form.currentPassword) payload.oldPassword = form.currentPassword;
-    if (form.password) payload.password = form.password;
 
+    setSaving(true);
     try {
-      const { pendingEmail } = await userService.updateUserProfile(payload);
+      await userService.updateUserProfile(changes);
       onClose();
-      showToast(
-        pendingEmail
-          ? `Para cambiar tu correo, confirmalo desde el mail que mandamos a ${pendingEmail}`
-          : "Usuario actualizado exitosamente",
-        "success",
-      );
+      showToast("Perfil actualizado", "success");
     } catch (error: any) {
       showToast(error.message, "error");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -138,127 +77,56 @@ export function EditProfileModal({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
         {/* RN's Modal opens its own native layer, so the toast host at the
             app root can't show through it — mount a local one here. */}
         <ToastHost />
-
         <ModalHeader
           title="Editar perfil"
           onClose={onClose}
-          actionLabel="Guardar"
+          actionLabel={saving ? "Guardando..." : "Guardar"}
           onAction={handleSave}
+          actionDisabled={saving}
         />
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Personal info */}
-          <View style={styles.section}>
-            <SectionLabel style={styles.sectionLabel}>
-              Información personal
-            </SectionLabel>
-
-            <FormInput
-              placeholder="Nombre completo"
-              value={form.name}
-              onChangeText={(text) => updateForm("name", text)}
-              icon={User}
-              style={styles.input}
-            />
-
-            <FormInput
-              placeholder="Username"
-              value={form.username}
-              onChangeText={(text) => updateForm("username", text)}
-              icon={AtSign}
-              style={styles.input}
-            />
-
-            <FormInput
-              placeholder="Email"
-              value={form.email}
-              onChangeText={(text) => updateForm("email", text)}
-              icon={Mail}
-              keyboardType="email-address"
-              style={styles.input}
-            />
-
-            <FormInput
-              placeholder="Teléfono"
-              value={form.phone}
-              onChangeText={(text) => updateForm("phone", text)}
-              icon={Phone}
-              keyboardType="phone-pad"
-              style={styles.input}
-            />
-
-            <DateInput
-              value={form.dateOfBirth}
-              onChangeText={(date) => updateForm("dateOfBirth", date)}
-              placeholder="Fecha de nacimiento"
-              style={styles.input}
-            />
-          </View>
-
-          {/* Academic info */}
-          <View style={styles.section}>
-            <SectionLabel style={styles.sectionLabel}>
-              Información académica
-            </SectionLabel>
-
-            <FormInput
-              placeholder="Universidad"
-              value={form.university}
-              onChangeText={(text) => updateForm("university", text)}
-              icon={GraduationCap}
-              style={styles.input}
-            />
-
-            <FormInput
-              placeholder="Carrera"
-              value={form.career}
-              onChangeText={(text) => updateForm("career", text)}
-              icon={LibraryBig}
-              style={styles.input}
-            />
-          </View>
-
-          {/* Password */}
-          <View style={styles.section}>
-            <SectionLabel style={styles.sectionLabel}>
-              Cambiar contraseña
-            </SectionLabel>
-
-            <FormInput
-              placeholder="Contraseña actual"
-              value={form.currentPassword}
-              onChangeText={(text) => updateForm("currentPassword", text)}
-              icon={Lock}
-              secureTextEntry
-              style={styles.input}
-            />
-
-            <FormInput
-              placeholder="Nueva contraseña"
-              value={form.password}
-              onChangeText={(text) => updateForm("password", text)}
-              icon={Lock}
-              secureTextEntry
-              style={styles.input}
-            />
-
-            <FormInput
-              placeholder="Confirmar nueva contraseña"
-              value={form.confirmPassword}
-              onChangeText={(text) => updateForm("confirmPassword", text)}
-              icon={Lock}
-              secureTextEntry
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.bottomPadding} />
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <FormInput
+            placeholder="Nombre completo"
+            value={form.fullName}
+            onChangeText={update("fullName")}
+            icon={User}
+            autoCapitalize="words"
+            showLabel
+          />
+          <FormInput
+            placeholder="Nombre de usuario"
+            value={form.username}
+            onChangeText={update("username")}
+            icon={AtSign}
+            showLabel
+          />
+          <FormInput
+            placeholder="Carrera"
+            value={form.career}
+            onChangeText={update("career")}
+            icon={LibraryBig}
+            autoCapitalize="words"
+            showLabel
+          />
+          <UniversityPicker
+            universities={universities}
+            selectedName={form.university}
+            onSelect={({ name }) => update("university")(name)}
+          />
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -268,19 +136,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  section: {
-    marginTop: 24,
-  },
-  sectionLabel: {
-    marginBottom: 12,
-  },
-  input: {
-    marginBottom: 12,
-  },
-  bottomPadding: {
-    height: 40,
+    gap: 12,
+    padding: 20,
+    paddingBottom: 40,
   },
 });

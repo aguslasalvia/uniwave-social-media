@@ -10,6 +10,7 @@ import {
   comments,
   events,
   me,
+  photo,
   posts,
   theme,
   toAuthor,
@@ -86,6 +87,15 @@ const setFollow = (userId: string, followed: boolean): MockReply => {
   }
   return [200];
 };
+
+// Only the own relations are known: for anyone else, a sample of people.
+const connections = (
+  userId: string | undefined,
+  relation: "followsMe" | "followedByMe",
+) =>
+  users.filter((user) =>
+    userId === me.id ? user[relation] : user.id !== userId,
+  );
 
 // Same rules as the API: every word has to appear, ignoring accents.
 const plain = (text: string) =>
@@ -219,12 +229,30 @@ const routes: Record<string, (request: MockRequest) => MockReply> = {
       .filter((user) => !user.followedByMe)
       .sort((a, b) => Number(b.followsMe) - Number(a.followsMe)),
   ],
+  "GET /user/followers": ({ query }) => [200, connections(query.id, "followsMe")],
+  "GET /user/following": ({ query }) => [
+    200,
+    connections(query.id, "followedByMe"),
+  ],
+  "POST /user/avatar": ({ body }) => {
+    me.avatar = readForm(body, "avatar").uri ?? photo("uw-avatar-new", "96/96");
+    posts
+      .filter((post) => post.user.id === me.id)
+      .forEach((post) => (post.user = toAuthor(me)));
+    return [200, { avatar: me.avatar, user: me }];
+  },
   "POST /user/follow": ({ body }) => setFollow(body.user_id, true),
   "DELETE /user/unfollow": ({ body }) => setFollow(body.user_id, false),
   "GET /events/upcoming": ({ query }) => [
     200,
     events.filter((event) =>
       matches(query.q, event.title, event.description, event.location),
+    ),
+  ],
+  "GET /events/mine": () => [
+    200,
+    events.filter(
+      (event) => event.attending || event.organizer.id === me.id,
     ),
   ],
   "POST /events/create": ({ body }) => {
@@ -259,7 +287,14 @@ const routes: Record<string, (request: MockRequest) => MockReply> = {
     const { email, password, oldPassword, ...changes } = body;
     if (password && !oldPassword) return [400];
     Object.assign(me, changes);
-    return [200, { user: me, pendingEmail: email }];
+    return [
+      200,
+      {
+        user: me,
+        pendingEmail: email,
+        theme: changes.university ? theme : undefined,
+      },
+    ];
   },
 };
 

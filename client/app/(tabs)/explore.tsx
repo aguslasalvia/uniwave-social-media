@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { CalendarPlus, SearchX } from "lucide-react-native";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -24,11 +24,11 @@ import {
 import { Fonts } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
 import { useExplore } from "@/hooks/useExplore";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { useOpenProfile } from "@/hooks/useOpenProfile";
 
 export default function ExploreScreen() {
   const colors = useColors();
-  const profile = useUserProfile();
+  const openProfile = useOpenProfile();
   const {
     query,
     setQuery,
@@ -56,13 +56,9 @@ export default function ExploreScreen() {
     }, []),
   );
 
-  const openProfile = (userId: string) => {
+  const openOrganizer = (userId: string) => {
     setOpenEventId(null);
-    if (userId === profile?.id) {
-      router.push("/(tabs)/profile");
-    } else {
-      router.push({ pathname: "/user/[id]", params: { id: userId } });
-    }
+    openProfile(userId);
   };
 
   const title = (text: string) => (
@@ -212,7 +208,7 @@ export default function ExploreScreen() {
         event={events.find((event) => event.id === openEventId) ?? null}
         onClose={() => setOpenEventId(null)}
         onToggleAttendance={toggleAttendance}
-        onOrganizerPress={openProfile}
+        onOrganizerPress={openOrganizer}
         onDeleted={removeEvent}
       />
     </SafeAreaView>

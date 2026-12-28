@@ -10,6 +10,12 @@ export const eventService = {
     return response.data ?? [];
   },
 
+  // The ones the user organizes or is going to
+  fetchMine: async (): Promise<Event[]> => {
+    const response = await api.get("/events/mine");
+    return response.data ?? [];
+  },
+
   create: async (form: CreateEventForm) => {
     const data = new FormData();
     data.append("title", form.title.trim());

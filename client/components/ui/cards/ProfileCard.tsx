@@ -1,12 +1,20 @@
-import { Waves } from "lucide-react-native";
+import { Camera, Waves } from "lucide-react-native";
 import React from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import { Stamp } from "@/components/ui/brand";
 import { SectionLabel } from "@/components/ui/themed";
 import { withAlpha } from "@/constants/Colors";
 import { Fonts, Radius, hardShadow } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
+import { shortUniversity } from "@/utils/university";
 
 interface ProfileCardProps {
   fullName: string;
@@ -14,9 +22,14 @@ interface ProfileCardProps {
   career: string;
   university: string;
   avatar?: string;
-  posts: number;
-  followers: number;
-  following: number;
+  // undefined while they load
+  posts?: number;
+  followers?: number;
+  following?: number;
+  onAvatarPress?: () => void; // allows to change the photo
+  uploadingAvatar?: boolean;
+  onFollowersPress: () => void;
+  onFollowingPress: () => void;
 }
 
 /**
@@ -33,14 +46,26 @@ export function ProfileCard({
   posts,
   followers,
   following,
+  onAvatarPress,
+  uploadingAvatar = false,
+  onFollowersPress,
+  onFollowingPress,
 }: ProfileCardProps) {
   const colors = useColors();
 
-  const Stat = ({ value, label }: { value: number; label: string }) => (
-    <Text style={[styles.statText, { color: colors.textMuted }]}>
-      <Text style={[styles.statNumber, { color: colors.text }]}>{value}</Text>
-      {` ${label}`}
-    </Text>
+  const stat = (value: number | undefined, label: string, onPress?: () => void) => (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={!onPress}
+      hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
+    >
+      <Text style={[styles.statText, { color: colors.textMuted }]}>
+        <Text style={[styles.statNumber, { color: colors.text }]}>
+          {value ?? "–"}
+        </Text>
+        {` ${label}`}
+      </Text>
+    </TouchableOpacity>
   );
 
   return (
@@ -66,7 +91,10 @@ export function ProfileCard({
       </SectionLabel>
 
       <View style={styles.idBody}>
-        <View
+        <TouchableOpacity
+          onPress={onAvatarPress}
+          disabled={!onAvatarPress || uploadingAvatar}
+          accessibilityLabel={onAvatarPress && "Cambiar la foto de perfil"}
           style={[
             styles.avatarRing,
             {
@@ -97,7 +125,21 @@ export function ProfileCard({
               </Text>
             </View>
           )}
-        </View>
+          {onAvatarPress && (
+            <View
+              style={[
+                styles.avatarBadge,
+                { backgroundColor: colors.text, borderColor: colors.surface },
+              ]}
+            >
+              {uploadingAvatar ? (
+                <ActivityIndicator size={13} color={colors.background} />
+              ) : (
+                <Camera size={13} color={colors.background} strokeWidth={2.4} />
+              )}
+            </View>
+          )}
+        </TouchableOpacity>
 
         <View style={styles.profileInfo}>
           <Text style={[styles.profileName, { color: colors.text }]}>
@@ -119,7 +161,7 @@ export function ProfileCard({
       </View>
 
       <Stamp style={styles.idStamp}>
-        {university}
+        {shortUniversity(university)}
       </Stamp>
 
       <View
@@ -127,15 +169,13 @@ export function ProfileCard({
       />
 
       <View style={styles.statsRow}>
-        <Stat value={posts} label="posts" />
-        <Text style={[styles.statDot, { color: colors.textMuted }]}>
-          ·
-        </Text>
-        <Stat value={followers} label="seguidores" />
-        <Text style={[styles.statDot, { color: colors.textMuted }]}>
-          ·
-        </Text>
-        <Stat value={following} label="siguiendo" />
+        {stat(posts, posts === 1 ? "publicación" : "publicaciones")}
+        {stat(
+          followers,
+          followers === 1 ? "seguidor" : "seguidores",
+          onFollowersPress,
+        )}
+        {stat(following, "siguiendo", onFollowingPress)}
       </View>
     </View>
   );
@@ -193,6 +233,17 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: "800",
   },
+  avatarBadge: {
+    position: "absolute",
+    right: -3,
+    bottom: -3,
+    width: 28,
+    height: 28,
+    borderWidth: 2.5,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   profileInfo: {
     flex: 1,
     gap: 3,
@@ -213,8 +264,9 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+    flexWrap: "wrap",
+    columnGap: 14,
+    rowGap: 6,
   },
   statText: {
     fontSize: 13.5,
@@ -222,8 +274,5 @@ const styles = StyleSheet.create({
   statNumber: {
     fontFamily: Fonts.display,
     fontSize: 14,
-  },
-  statDot: {
-    fontSize: 13.5,
   },
 });

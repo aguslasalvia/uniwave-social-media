@@ -6,11 +6,12 @@ import { withAlpha } from "@/constants/Colors";
 import { Fonts } from "@/constants/Design";
 import { UserSummary } from "@/core/User";
 import { useColors } from "@/hooks/useColors";
+import { shortUniversity } from "@/utils/university";
 
 interface PersonRowProps {
   person: UserSummary;
   onPress: () => void;
-  onToggleFollow: () => void;
+  onToggleFollow?: () => void; // without it, there is no button
 }
 
 /** A student in a list, with the button to follow them. */
@@ -53,16 +54,18 @@ export function PersonRow({ person, onPress, onToggleFollow }: PersonRowProps) {
             style={[styles.detail, { color: colors.textMuted }]}
             numberOfLines={1}
           >
-            {person.university}
+            {shortUniversity(person.university)}
           </Text>
         </View>
       </TouchableOpacity>
-      <ToggleButton
-        active={person.followedByMe}
-        label="Seguir"
-        activeLabel="Siguiendo"
-        onPress={onToggleFollow}
-      />
+      {onToggleFollow && (
+        <ToggleButton
+          active={person.followedByMe}
+          label="Seguir"
+          activeLabel="Siguiendo"
+          onPress={onToggleFollow}
+        />
+      )}
     </View>
   );
 }

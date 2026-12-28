@@ -9,5 +9,6 @@ export const isValidPassword = (password: string) =>
 
 export const UNIVERSITY_EMAIL_ERROR =
   "Usá tu correo universitario (terminado en .edu.uy)";
+export const DATE_ERROR = "Escribí tu fecha de nacimiento como DD/MM/AAAA";
 export const PASSWORD_ERROR =
   "La contraseña debe tener entre 8 y 72 caracteres";

@@ -1,6 +1,7 @@
-import { Picker } from "@react-native-picker/picker";
 import {
+  ArrowLeft,
   AtSign,
+  Check,
   ChevronDown,
   GraduationCap,
   LibraryBig,
@@ -8,302 +9,396 @@ import {
   Mail,
   Phone,
   User,
+  X,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { WaveMark } from "@/components/ui/brand";
+import { Floating, Reveal, Tide, WaveMark } from "@/components/ui/brand";
 import { SolidButton } from "@/components/ui/buttons";
-import { DateInput, FormInput } from "@/components/ui/forms";
-import { ModalHeader } from "@/components/ui/modals/ModalHeader";
-import { ThemedText } from "@/components/ui/themed";
+import { FormInput, TypedDateInput } from "@/components/ui/forms";
 import { ToastHost, useToast } from "@/components/ui/toast";
 import { Fonts, Radius } from "@/constants/Design";
 import { initialRegisterForm, RegisterForm } from "@/core/User";
 import { useColors } from "@/hooks/useColors";
+import { useKeyboardHeight } from "@/hooks/useKeyboardHeight";
+import { authService } from "@/services/authService";
 import { universityService } from "@/services/universityServices";
 import {
+  DATE_ERROR,
   isUniversityEmail,
   isValidPassword,
   PASSWORD_ERROR,
   UNIVERSITY_EMAIL_ERROR,
 } from "@/utils/validation";
 
+const TITLES = ["¿Quién sos?", "Tu cuenta"];
+// The tide rises with every step
+const LEVELS = [0.4, 0.52];
+const TITLE_ROOM = 190; // header and title, always above the water
+
 interface RegisterModalProps {
   visible: boolean;
   onClose: () => void;
-  onRegister: (data: RegisterForm) => Promise<void>;
+  onRegistered: (email: string) => void;
 }
 
 export function RegisterModal({
   visible,
   onClose,
-  onRegister,
+  onRegistered,
 }: RegisterModalProps) {
   const [form, setForm] = useState<RegisterForm>(initialRegisterForm);
+  const [step, setStep] = useState(0);
   const [universities, setUniversities] =
-    useState<[{ id: string; name: string }]>();
+    useState<{ id: string; name: string }[]>();
+  const [choosing, setChoosing] = useState(false); // the university
   const [isLoading, setIsLoading] = useState(false);
+  // Set once the account exists: whether the activation email was sent
+  const [result, setResult] = useState<{ emailSent: boolean } | null>(null);
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
   const { showToast } = useToast();
 
-  const updateForm = (field: string, value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+  useEffect(() => {
+    if (!visible || universities) return;
+    universityService
+      .getAllActiveUniversities()
+      .then((response) => setUniversities(response ?? []))
+      .catch(() =>
+        showToast("No se pudieron cargar las universidades", "error"),
+      );
+  }, [showToast, universities, visible]);
+
+  const update = (field: keyof RegisterForm) => (value: string) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+
+  const passwordsMatch =
+    !!form.confirmPassword && form.password === form.confirmPassword;
+
+  // What is missing in the current step, if anything
+  const getStepError = () => {
+    if (step === 0) {
+      if (!form.fullName.trim()) return "Escribí tu nombre";
+      if (!form.username.trim()) return "Elegí un nombre de usuario";
+      if (!form.dateOfBirth) return DATE_ERROR;
+      if (!form.career.trim()) return "Escribí tu carrera";
+      if (!form.university) return "Elegí tu facultad";
+    } else {
+      if (!isUniversityEmail(form.email)) return UNIVERSITY_EMAIL_ERROR;
+      if (!form.phone.trim()) return "Escribí tu teléfono";
+      if (!isValidPassword(form.password)) return PASSWORD_ERROR;
+      if (!passwordsMatch) return "Las contraseñas no coinciden";
+    }
+    return null;
   };
 
-  useEffect(() => {
-    const fetchUniversities = async () => {
-      const response = await universityService.getAllActiveUniversities();
-      setUniversities(response);
-    };
-    fetchUniversities();
-  }, []);
-
-  const handleRegister = async () => {
-    if (
-      !form.fullName ||
-      !form.username ||
-      !form.email ||
-      !form.phone ||
-      !form.dateOfBirth ||
-      !form.university ||
-      !form.career ||
-      !form.password ||
-      !form.confirmPassword
-    ) {
-      showToast("Por favor completa todos los campos", "error");
+  const handleNext = async () => {
+    const error = getStepError();
+    if (error) {
+      showToast(error, "error");
       return;
     }
-
-    if (form.password !== form.confirmPassword) {
-      showToast("Las contraseñas no coinciden", "error");
-      return;
-    }
-
-    if (!isUniversityEmail(form.email)) {
-      showToast(UNIVERSITY_EMAIL_ERROR, "error");
-      return;
-    }
-
-    if (!isValidPassword(form.password)) {
-      showToast(PASSWORD_ERROR, "error");
+    if (step < TITLES.length - 1) {
+      setStep(step + 1);
       return;
     }
 
     setIsLoading(true);
     try {
-      await onRegister(form);
-      // Only close the modal when registration succeeded
-      handleClose();
+      setResult(await authService.register(form));
+      onRegistered(form.email);
     } catch (error: any) {
-      // Keep the modal (and the entered values) open on failure
-      showToast(error.message || "Error al registrar usuario", "error");
+      showToast(error.message, "error");
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleClose = () => {
-    setForm(initialRegisterForm);
+    // Closing halfway keeps what was typed
+    if (result) {
+      setForm(initialRegisterForm);
+      setStep(0);
+      setResult(null);
+    }
     onClose();
   };
+
+  const handleBack = () => {
+    if (isLoading) return;
+    if (step === 0 || result) handleClose();
+    else setStep(step - 1);
+  };
+
+  const university = universities?.find(({ id }) => id === form.university);
+  const BackIcon = step === 0 ? X : ArrowLeft;
+  const field = { showLabel: true, editable: !isLoading };
+
+  const steps = [
+    [
+      <FormInput
+        key="fullName"
+        {...field}
+        placeholder="Nombre completo"
+        value={form.fullName}
+        onChangeText={update("fullName")}
+        icon={User}
+        autoCapitalize="words"
+        valid={!!form.fullName.trim()}
+      />,
+      <FormInput
+        key="username"
+        {...field}
+        placeholder="Nombre de usuario"
+        value={form.username}
+        onChangeText={update("username")}
+        icon={AtSign}
+        valid={!!form.username.trim()}
+      />,
+      <TypedDateInput
+        key="dateOfBirth"
+        {...field}
+        placeholder="Nacimiento (DD/MM/AAAA)"
+        value={form.dateOfBirth}
+        onChangeText={update("dateOfBirth")}
+        valid={!!form.dateOfBirth}
+      />,
+      <FormInput
+        key="career"
+        {...field}
+        placeholder="Carrera"
+        value={form.career}
+        onChangeText={update("career")}
+        icon={LibraryBig}
+        autoCapitalize="words"
+        valid={!!form.career.trim()}
+      />,
+      <View key="university" style={styles.options}>
+        <Pressable
+          onPress={() => setChoosing(!choosing)}
+          disabled={isLoading}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: choosing }}
+          style={[
+            styles.option,
+            {
+              backgroundColor: colors.surface,
+              borderColor: choosing ? colors.tint : colors.border,
+            },
+          ]}
+        >
+          <GraduationCap
+            size={19}
+            color={choosing ? colors.tint : colors.textMuted}
+            strokeWidth={2}
+          />
+          <Text
+            style={[
+              styles.optionLabel,
+              { color: university ? colors.text : colors.textMuted },
+            ]}
+          >
+            {university?.name ?? "Facultad"}
+          </Text>
+          {university ? (
+            <Check size={18} color={colors.tint} strokeWidth={3} />
+          ) : (
+            <ChevronDown size={18} color={colors.textMuted} strokeWidth={2} />
+          )}
+        </Pressable>
+
+        {choosing && !universities && <ActivityIndicator color={colors.text} />}
+        {choosing &&
+          universities?.map(({ id, name }, i) => (
+            <Reveal key={id} delay={Math.min(i, 6) * 40}>
+              <Pressable
+                onPress={() => {
+                  update("university")(id);
+                  setChoosing(false);
+                }}
+                accessibilityRole="button"
+                style={[
+                  styles.option,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.tint,
+                  },
+                ]}
+              >
+                <Text style={[styles.optionLabel, { color: colors.text }]}>
+                  {name}
+                </Text>
+              </Pressable>
+            </Reveal>
+          ))}
+      </View>,
+    ],
+    [
+      <FormInput
+        key="email"
+        {...field}
+        placeholder="Correo universitario"
+        value={form.email}
+        onChangeText={update("email")}
+        icon={Mail}
+        keyboardType="email-address"
+        valid={isUniversityEmail(form.email)}
+      />,
+      <FormInput
+        key="phone"
+        {...field}
+        placeholder="Teléfono"
+        value={form.phone}
+        onChangeText={update("phone")}
+        icon={Phone}
+        keyboardType="phone-pad"
+        valid={!!form.phone.trim()}
+      />,
+      <FormInput
+        key="password"
+        {...field}
+        placeholder="Contraseña (mínimo 8)"
+        value={form.password}
+        onChangeText={update("password")}
+        icon={Lock}
+        secureTextEntry
+        valid={isValidPassword(form.password)}
+      />,
+      <FormInput
+        key="confirmPassword"
+        {...field}
+        placeholder="Repetí la contraseña"
+        value={form.confirmPassword}
+        onChangeText={update("confirmPassword")}
+        icon={Lock}
+        secureTextEntry
+        valid={passwordsMatch}
+        onSubmitEditing={handleNext}
+      />,
+    ],
+  ];
+
+  const tideLevel = result
+    ? height + 120
+    : Math.min(
+        height * LEVELS[step] + keyboardHeight,
+        height - insets.top - TITLE_ROOM,
+      );
+  // Text over the water
+  const onWater = { color: colors.background };
+  const footer = { paddingBottom: Math.max(insets.bottom, 16) + 12 };
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={handleBack}
     >
       <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <Tide color={colors.tint} level={tideLevel} title={null}>
+          <Reveal variant="pop" delay={500} style={styles.buoy}>
+            <Floating>
+              <WaveMark size={70} color={colors.text} waveColor={colors.tint} />
+            </Floating>
+          </Reveal>
+        </Tide>
+
         {/* RN's Modal opens its own native layer, so the toast host at the
             app root can't show through it — mount a local one here. */}
         <ToastHost />
 
-        <ModalHeader
-          title=""
-          onClose={handleClose}
-          actionLabel={isLoading ? "Registrando..." : "Registrar"}
-          onAction={handleRegister}
-          actionDisabled={isLoading}
-        />
-
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Brand */}
-          <View style={styles.headerSection}>
-            <WaveMark size={56} color={colors.tint} />
-            <ThemedText style={styles.title}>
-              Únete a Uni
-              <ThemedText style={[styles.title, { color: colors.tint }]}>
-                Wave
-              </ThemedText>
-            </ThemedText>
-            <ThemedText style={[styles.subtitle, { color: colors.textMuted }]}>
-              Crea tu cuenta y conecta con tu comunidad universitaria
-            </ThemedText>
-          </View>
-
-          {/* Form */}
-          <View style={styles.formContainer}>
-            <FormInput
-              placeholder="Nombre completo"
-              value={form.fullName}
-              onChangeText={(value) => updateForm("fullName", value)}
-              icon={User}
-              autoCapitalize="words"
-              autoCorrect={false}
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <FormInput
-              placeholder="Nombre de usuario"
-              value={form.username}
-              onChangeText={(value) => updateForm("username", value)}
-              icon={AtSign}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <FormInput
-              placeholder="Correo universitario"
-              value={form.email}
-              onChangeText={(value) => updateForm("email", value)}
-              icon={Mail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <FormInput
-              placeholder="Teléfono"
-              value={form.phone}
-              onChangeText={(value) => updateForm("phone", value)}
-              icon={Phone}
-              keyboardType="phone-pad"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <DateInput
-              placeholder="Fecha de nacimiento"
-              value={form.dateOfBirth}
-              onChangeText={(value) => updateForm("dateOfBirth", value)}
-              style={styles.inputWrapper}
-              maximumDate={new Date()}
-              minimumDate={new Date(1950, 0, 1)}
-              display="calendar"
-              locale="es-ES"
-              disabled={isLoading}
-            />
-
-            {/* University picker */}
-            <View
-              style={[
-                styles.selectContainer,
-                styles.inputWrapper,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <GraduationCap size={19} color={colors.textMuted} strokeWidth={2} />
-              <View style={styles.selectField}>
-                <Picker
-                  selectedValue={form.university}
-                  onValueChange={(itemValue: any) =>
-                    updateForm("university", itemValue)
-                  }
-                  enabled={!isLoading}
-                  mode="dialog"
-                  dropdownIconColor={"transparent"}
-                  dropdownIconRippleColor={"transparent"}
-                  style={{
-                    color: colors.text,
-                    fontSize: 15,
-                    width: "100%",
-                    backgroundColor: "transparent",
-                  }}
-                >
-                  <Picker.Item label="Selecciona universidad" value="" />
-                  {universities?.map((uni) => (
-                    <Picker.Item key={uni.id} label={uni.name} value={uni.id} />
-                  ))}
-                </Picker>
-              </View>
-              <ChevronDown size={17} color={colors.textMuted} strokeWidth={2} />
+        {result ? (
+          <View style={[styles.done, footer]}>
+            <View style={styles.doneMessage}>
+              <Reveal delay={400}>
+                <Text style={[styles.doneTitle, onWater]}>
+                  {result.emailSent ? "¡Revisá\ntu mail!" : "¡Cuenta\ncreada!"}
+                </Text>
+              </Reveal>
+              <Reveal delay={550}>
+                <Text style={[styles.doneText, onWater]}>
+                  {result.emailSent
+                    ? `Mandamos un link a ${form.email} para activar tu cuenta.`
+                    : "No pudimos mandar el mail de activación. Pedilo de nuevo desde el inicio de sesión."}
+                </Text>
+              </Reveal>
             </View>
-
-            <FormInput
-              placeholder="Carrera"
-              value={form.career}
-              onChangeText={(value) => updateForm("career", value)}
-              icon={LibraryBig}
-              autoCapitalize="words"
-              autoCorrect={false}
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <FormInput
-              placeholder="Contraseña"
-              value={form.password}
-              onChangeText={(value) => updateForm("password", value)}
-              icon={Lock}
-              secureTextEntry={true}
-              autoCapitalize="none"
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <FormInput
-              placeholder="Confirmar contraseña"
-              value={form.confirmPassword}
-              onChangeText={(value) => updateForm("confirmPassword", value)}
-              icon={Lock}
-              secureTextEntry={true}
-              autoCapitalize="none"
-              style={styles.inputWrapper}
-              editable={!isLoading}
-            />
-
-            <SolidButton
-              title="Crear cuenta"
-              onPress={handleRegister}
-              style={styles.registerButtonStyle}
-            />
-
-            {/* Login link */}
-            <View style={styles.loginLinkContainer}>
-              <ThemedText
-                style={[styles.loginLinkText, { color: colors.textMuted }]}
+            <Reveal delay={700}>
+              <SolidButton
+                title="Volver al inicio de sesión"
+                onPress={handleClose}
+                shadowColor={colors.background}
+              />
+            </Reveal>
+          </View>
+        ) : (
+          <KeyboardAvoidingView
+            style={styles.container}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+          >
+            <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
+              <TouchableOpacity
+                onPress={handleBack}
+                style={styles.backButton}
+                accessibilityLabel={step === 0 ? "Cerrar" : "Volver"}
               >
-                ¿Ya tienes una cuenta?{" "}
-              </ThemedText>
-              <TouchableOpacity onPress={handleClose}>
-                <ThemedText style={[styles.loginLink, { color: colors.tint }]}>
-                  Inicia sesión
-                </ThemedText>
+                <BackIcon size={24} color={colors.text} strokeWidth={2.5} />
               </TouchableOpacity>
+              <Text style={[styles.progress, { color: colors.textMuted }]}>
+                PASO {step + 1} DE {TITLES.length}
+              </Text>
             </View>
-          </View>
-        </ScrollView>
+
+            {/* The key replays the entrance on every step */}
+            <Reveal key={`title-${step}`}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                {TITLES[step]}
+              </Text>
+            </Reveal>
+
+            <ScrollView
+              key={`fields-${step}`}
+              contentContainerStyle={styles.fields}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {steps[step].map((input, i) => (
+                <Reveal key={input.key} delay={80 + Math.min(i, 6) * 70}>
+                  {input}
+                </Reveal>
+              ))}
+            </ScrollView>
+
+            <View style={[styles.footer, footer]}>
+              <SolidButton
+                title={
+                  step < TITLES.length - 1 ? "Siguiente" : "Crear cuenta"
+                }
+                onPress={handleNext}
+                loading={isLoading}
+                shadowColor={colors.background}
+              />
+            </View>
+          </KeyboardAvoidingView>
+        )}
       </View>
     </Modal>
   );
@@ -313,61 +408,80 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
+  buoy: {
+    position: "absolute",
+    top: -26,
+    right: 24,
   },
-  headerSection: {
-    alignItems: "center",
-    marginTop: 24,
-    marginBottom: 28,
-    gap: 4,
-  },
-  title: {
-    fontFamily: Fonts.displayHeavy,
-    fontSize: 24,
-    letterSpacing: -0.6,
-    marginTop: 12,
-  },
-  subtitle: {
-    fontSize: 14,
-    textAlign: "center",
-    lineHeight: 20,
-    maxWidth: 280,
-  },
-  formContainer: {
-    gap: 0,
-  },
-  inputWrapper: {
-    marginBottom: 12,
-  },
-  selectContainer: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    height: 54,
+    justifyContent: "space-between",
+    paddingLeft: 16,
+    paddingRight: 24,
+  },
+  backButton: {
+    padding: 8,
+  },
+  progress: {
+    fontFamily: Fonts.mono,
+    fontSize: 11,
+    letterSpacing: 1.4,
+  },
+  title: {
+    marginTop: 18,
+    marginBottom: 6,
+    paddingHorizontal: 24,
+    fontFamily: Fonts.displayHeavy,
+    fontSize: 40,
+    lineHeight: 46,
+    letterSpacing: -1.6,
+  },
+  fields: {
+    gap: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+  },
+  options: {
+    gap: 8,
+  },
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 54,
     borderRadius: Radius.action,
     borderWidth: 1.5,
     paddingHorizontal: 16,
-    gap: 8,
+    paddingVertical: 12,
+    gap: 12,
   },
-  selectField: {
+  optionLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  footer: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+  },
+  done: {
+    flex: 1,
+    paddingHorizontal: 24,
+  },
+  doneMessage: {
     flex: 1,
     justifyContent: "center",
+    gap: 18,
   },
-  registerButtonStyle: {
-    marginTop: 8,
+  doneTitle: {
+    fontFamily: Fonts.displayHeavy,
+    fontSize: 64,
+    lineHeight: 64,
+    letterSpacing: -2.6,
   },
-  loginLinkContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginTop: 24,
-    marginBottom: 40,
-  },
-  loginLinkText: {
-    fontSize: 14,
-  },
-  loginLink: {
-    fontSize: 14,
-    fontWeight: "700",
+  doneText: {
+    fontFamily: Fonts.display,
+    fontSize: 18,
+    lineHeight: 26,
   },
 });

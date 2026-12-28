@@ -28,7 +28,6 @@ import {
 import { Fonts } from "@/constants/Design";
 import {
   initialLoginForm,
-  RegisterForm,
   UserLoginForm,
   UserProfile,
 } from "@/core/User";
@@ -92,18 +91,6 @@ export default function LoginScreen() {
       shakeFields();
     } finally {
       setLoggingIn(false);
-    }
-  };
-
-  const handleRegister = async (registerData: RegisterForm) => {
-    const { emailSent } = await authService.register(registerData);
-    if (emailSent) {
-      showToast("Cuenta creada. Te mandamos un mail para activarla.", "success");
-    } else {
-      showToast(
-        "Cuenta creada, pero no pudimos mandar el mail. Pedilo de nuevo desde acá.",
-        "info",
-      );
     }
   };
 
@@ -278,7 +265,7 @@ export default function LoginScreen() {
       <RegisterModal
         visible={showRegisterModal}
         onClose={() => setShowRegisterModal(false)}
-        onRegister={handleRegister}
+        onRegistered={(email) => setForm((prev) => ({ ...prev, email }))}
       />
     </View>
   );

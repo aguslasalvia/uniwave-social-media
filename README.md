@@ -76,10 +76,10 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 ### Endpoints principales
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| POST | `/auth/register` | — | Registro + correo de activación |
-| POST | `/auth/activate` | — | Activa la cuenta con el token del correo |
+| POST | `/auth/register` | — | Registro con correo `.edu.uy` + correo de activación |
+| POST | `/auth/activate` | — | Activa la cuenta o confirma un cambio de email con el token del correo |
 | POST | `/auth/resend-activation` | — | Reenvía el correo de activación (máx. 1 por minuto por cuenta) |
-| POST | `/auth/login` | — | Login, devuelve JWT + tema |
+| POST | `/auth/login` | — | Login, devuelve JWT + tema (máx. 5 intentos fallidos cada 15 minutos) |
 | GET | `/posts/latest` | ✅ | Feed con autor, likes y nº de comentarios |
 | POST | `/posts/create` | ✅ | Crea post (JSON o multipart con imágenes) |
 | POST | `/posts/like` | ✅ | Da like |
@@ -90,7 +90,7 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | POST | `/comments/create` | ✅ | Crea comentario |
 | GET | `/user/stats` | ✅ | Posts / seguidores / seguidos |
 | POST | `/user/avatar` | ✅ | Sube foto de perfil (multipart) |
-| PATCH | `/user/update` | ✅ | Actualiza el perfil propio |
+| PATCH | `/user/update` | ✅ | Actualiza el perfil propio (el email nuevo se confirma por correo) |
 | GET | `/settings/` | ✅ | Configuración del usuario |
 | GET | `/universities/all` | — | Universidades activas |
 

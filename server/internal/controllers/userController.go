@@ -1,7 +1,10 @@
 package controllers
 
 import (
+	"log"
 	"net/http"
+	"time"
+	"uniwave/internal/core"
 	"uniwave/internal/dto"
 	"uniwave/internal/models"
 	"uniwave/internal/services"
@@ -9,6 +12,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+// emailChangeLimiter limits the confirmation emails each user can request.
+var emailChangeLimiter = utils.NewAttemptLimiter(3, time.Hour)
 
 type UserController struct{}
 
@@ -43,8 +49,18 @@ func (uc *UserController) Update(c *gin.Context) {
 	if userUpdateDTO.Username != nil {
 		user.Username = *userUpdateDTO.Username
 	}
-	if userUpdateDTO.Email != nil {
-		user.Email = *userUpdateDTO.Email
+	// The email is not changed here: the new address has to confirm it first.
+	pendingEmail := ""
+	if userUpdateDTO.Email != nil && *userUpdateDTO.Email != user.Email {
+		pendingEmail = *userUpdateDTO.Email
+		if !utils.IsUniversityEmail(pendingEmail) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "A university email (.edu.uy) is required"})
+			return
+		}
+		if _, err := models.FindUserByEmail(c.Request.Context(), pendingEmail); err == nil {
+			c.JSON(http.StatusConflict, gin.H{"error": "Email already exists"})
+			return
+		}
 	}
 	if userUpdateDTO.Phone != nil {
 		user.Phone = *userUpdateDTO.Phone
@@ -76,9 +92,31 @@ func (uc *UserController) Update(c *gin.Context) {
 			return
 		}
 
-		hashed, _ := utils.HashPassword(*userUpdateDTO.Password)
+		if !utils.IsValidPassword(*userUpdateDTO.Password) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Password must be 8 to 72 characters long"})
+			return
+		}
+
+		hashed, err := utils.HashPassword(*userUpdateDTO.Password)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
+			return
+		}
 		user.Password = hashed
 
+	}
+
+	// Sent before saving, so that if it fails nothing was changed.
+	if pendingEmail != "" {
+		if ok, wait := emailChangeLimiter.Allow(user.ID); !ok {
+			tooManyAttempts(c, wait)
+			return
+		}
+		if err := sendEmailChangeEmail(user, pendingEmail); err != nil {
+			log.Printf("could not send email change confirmation to user %s: %v", user.ID, err)
+			c.JSON(http.StatusBadGateway, gin.H{"error": "Confirmation email could not be sent"})
+			return
+		}
 	}
 
 	if err := models.UpdateUser(c.Request.Context(), user); err != nil {
@@ -86,7 +124,23 @@ func (uc *UserController) Update(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "User updated successfully", "user": dto.ToUserDTO(*user)})
+	response := gin.H{"message": "User updated successfully", "user": dto.ToUserDTO(*user)}
+	if pendingEmail != "" {
+		response["pendingEmail"] = pendingEmail
+	}
+	c.JSON(http.StatusOK, response)
+}
+
+// sendEmailChangeEmail emails the new address a confirmation link, valid for 30 hours.
+func sendEmailChangeEmail(user *core.User, newEmail string) error {
+	jwt, err := utils.GenerateEmailChangeToken(user.ID, user.Email, newEmail, 30)
+	if err != nil {
+		return err
+	}
+	return services.SendEmailChangeEmail(newEmail, services.MailData{
+		Name: user.Username,
+		JWT:  jwt,
+	})
 }
 
 func (uc *UserController) Stats(c *gin.Context) {

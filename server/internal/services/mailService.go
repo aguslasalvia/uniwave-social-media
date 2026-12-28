@@ -2,27 +2,41 @@ package services
 
 import (
 	"bytes"
+	"html/template"
 	"log"
 	"os"
-	"text/template"
+	"path/filepath"
 
 	"gopkg.in/mail.v2"
 )
 
-type ActivationData struct {
+// MailData fills the email templates.
+type MailData struct {
 	Name string
 	JWT  string
 }
 
-func SendActivationEmail(to string, data ActivationData) error {
-
-	// The template is read at runtime so it can be edited without rebuilding.
-	// The path is configurable (handy for Docker) with a sensible default.
-	templatePath := os.Getenv("ACTIVATION_TEMPLATE_PATH")
-	if templatePath == "" {
-		templatePath = "internal/templates/activation.html"
+// activationTemplatePath is configurable (handy for Docker) with a sensible default.
+func activationTemplatePath() string {
+	if path := os.Getenv("ACTIVATION_TEMPLATE_PATH"); path != "" {
+		return path
 	}
+	return "internal/templates/activation.html"
+}
 
+func SendActivationEmail(to string, data MailData) error {
+	return sendEmail(to, "Activa tu cuenta en UniWave", activationTemplatePath(), data)
+}
+
+// SendEmailChangeEmail asks the new address to confirm the change. Its template
+// lives next to the activation one.
+func SendEmailChangeEmail(to string, data MailData) error {
+	templatePath := filepath.Join(filepath.Dir(activationTemplatePath()), "email_change.html")
+	return sendEmail(to, "Confirmá tu nuevo correo en UniWave", templatePath, data)
+}
+
+// sendEmail reads the template at runtime so it can be edited without rebuilding.
+func sendEmail(to, subject, templatePath string, data MailData) error {
 	t, err := template.ParseFiles(templatePath)
 	if err != nil {
 		return err
@@ -39,7 +53,7 @@ func SendActivationEmail(to string, data ActivationData) error {
 	m := mail.NewMessage()
 	m.SetHeader("From", mailUsername)
 	m.SetHeader("To", to)
-	m.SetHeader("Subject", "Activa tu cuenta en UniWave")
+	m.SetHeader("Subject", subject)
 	m.SetBody("text/html", body.String())
 
 	// 4. Configurar SMTP

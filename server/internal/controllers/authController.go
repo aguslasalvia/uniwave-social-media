@@ -2,7 +2,10 @@ package controllers
 
 import (
 	"log"
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 	"uniwave/internal/core"
 	"uniwave/internal/dto"
@@ -12,6 +15,17 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+// loginLimiter counts login attempts per email and IP: five wrong passwords block
+// that pair for up to 15 minutes. The IP is part of the key so that nobody can
+// lock someone else out of their account.
+var loginLimiter = utils.NewAttemptLimiter(5, 15*time.Minute)
+
+// tooManyAttempts answers 429 with the time left to try again.
+func tooManyAttempts(c *gin.Context, wait time.Duration) {
+	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+	c.JSON(http.StatusTooManyRequests, gin.H{"error": "Too many attempts, try again later"})
+}
 
 type AuthController struct{}
 
@@ -27,11 +41,19 @@ func (ac *AuthController) Login(c *gin.Context) {
 		return
 	}
 
+	limitKey := strings.ToLower(loginDTO.Email) + "|" + c.ClientIP()
+	if ok, wait := loginLimiter.Allow(limitKey); !ok {
+		tooManyAttempts(c, wait)
+		return
+	}
+
 	user, err := models.Login(c.Request.Context(), loginDTO.Email)
 	if err != nil || !user.CheckPassword(loginDTO.Password) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
 		return
 	}
+
+	loginLimiter.Reset(limitKey)
 
 	token, err := utils.GenerateToken(user.ID, utils.SessionToken, 30*24) // 30*24 hours = 30 days
 	if err != nil {
@@ -59,6 +81,15 @@ func (ac *AuthController) Register(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&registerDTO); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
+		return
+	}
+
+	if !utils.IsUniversityEmail(registerDTO.Email) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "A university email (.edu.uy) is required"})
+		return
+	}
+	if !utils.IsValidPassword(registerDTO.Password) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Password must be 8 to 72 characters long"})
 		return
 	}
 
@@ -121,7 +152,7 @@ func sendActivationEmail(user *core.User) error {
 	if err != nil {
 		return err
 	}
-	return services.SendActivationEmail(user.Email, services.ActivationData{
+	return services.SendActivationEmail(user.Email, services.MailData{
 		Name: user.Username,
 		JWT:  jwt,
 	})
@@ -152,6 +183,8 @@ func (ac *AuthController) ResendActivation(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "If the account is pending activation, an email was sent"})
 }
 
+// ActivateAccount handles the links sent by email. They all open the same web
+// page, so besides activating accounts it also confirms email changes.
 func (ac *AuthController) ActivateAccount(c *gin.Context) {
 	var activationDTO dto.ActivationDTO
 	if err := c.ShouldBindJSON(&activationDTO); err != nil {
@@ -161,6 +194,16 @@ func (ac *AuthController) ActivateAccount(c *gin.Context) {
 
 	if activationDTO.Jwt == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Token"})
+		return
+	}
+
+	if change, err := utils.ValidateEmailChangeToken(activationDTO.Jwt); err == nil {
+		if err := models.ConfirmEmailChange(c.Request.Context(), change.UserID, change.From, change.To); err != nil {
+			log.Printf("could not confirm email change of user %s: %v", change.UserID, err)
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Token"})
+			return
+		}
+		c.JSON(http.StatusOK, nil)
 		return
 	}
 

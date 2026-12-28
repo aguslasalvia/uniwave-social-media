@@ -57,6 +57,23 @@ func ClaimActivationResend(ctx context.Context, email string) (*core.User, error
 	return FindUserByEmail(ctx, email)
 }
 
+// ConfirmEmailChange sets the new email, as long as the account still has the
+// address it had when the change was requested.
+func ConfirmEmailChange(ctx context.Context, userID, from, to string) error {
+	res := config.DB.WithContext(ctx).
+		Model(&core.User{}).
+		Where("id = ? AND email = ?", userID, from).
+		Update("email", to)
+
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("email change no longer valid")
+	}
+	return nil
+}
+
 // Login looks up an activated user by email, preloading the university so the
 // name and theme can be returned without extra queries.
 func Login(ctx context.Context, email string) (*core.User, error) {

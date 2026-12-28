@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Confirmá tu nuevo correo</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background-color: #f4f4f4;
+                margin: 0;
+                padding: 0;
+            }
+
+            .container {
+                max-width: 600px;
+                margin: 20px auto;
+                background-color: #ffffff;
+                padding: 25px;
+                border-radius: 10px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            }
+
+            .header {
+                text-align: center;
+                margin-bottom: 25px;
+            }
+
+            .header img {
+                max-width: 120px;
+            }
+
+            .content h1 {
+                color: #333;
+                text-align: center;
+            }
+
+            .content p {
+                color: #555;
+                font-size: 16px;
+                line-height: 1.5;
+            }
+
+            .button {
+                display: block;
+                width: 200px;
+                margin: 20px auto;
+                padding: 12px;
+                background-color: #007bff;
+                color: white;
+                text-align: center;
+                text-decoration: none;
+                border-radius: 6px;
+                font-weight: bold;
+            }
+
+            .info {
+                background-color: #f9f9f9;
+                padding: 15px;
+                border-radius: 6px;
+                margin-top: 20px;
+            }
+
+            .footer {
+                text-align: center;
+                font-size: 12px;
+                color: #999;
+                margin-top: 25px;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="container">
+            <!-- <div class="header">
+            <img src="https://miapp.com/logo.png" alt="UniWave Logo">
+        </div> -->
+            <div class="content">
+                <h1>Confirmá tu nuevo correo</h1>
+                <p>
+                    Hola, {{.Name}}. Pediste usar esta dirección en tu cuenta de
+                    <strong>UniWave</strong>. Para confirmar el cambio, hacé
+                    clic en el botón de abajo:
+                </p>
+                <a
+                    href="https://uniwave.online/activation?token={{.JWT}}"
+                    class="button"
+                    >Confirmar correo</a
+                >
+                <p>
+                    Si no pediste este cambio, ignorá este correo: la cuenta
+                    seguirá con la dirección anterior.
+                </p>
+            </div>
+
+            <div class="footer">
+                <p>
+                    &copy; 2025 Bandicoot Solutions - UniWave. Todos los
+                    derechos reservados.
+                </p>
+            </div>
+        </div>
+    </body>
+</html>

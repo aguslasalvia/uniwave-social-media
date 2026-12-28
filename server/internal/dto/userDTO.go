@@ -27,14 +27,14 @@ type UserCreateDTO struct {
 	DateOfBirth time.Time `json:"dateOfBirth" binding:"required"`
 	University  string    `json:"university" binding:"required"`
 	Career      string    `json:"career" binding:"required"`
-	Password    string    `json:"password" binding:"required,min=8,max=100"`
+	Password    string    `json:"password" binding:"required"`
 }
 
 type UserUpdateDTO struct {
 	ID          *string    `json:"id"`
 	FullName    *string    `json:"fullName"`
 	Username    *string    `json:"username"`
-	Email       *string    `json:"email"`
+	Email       *string    `json:"email" binding:"omitempty,email"`
 	Phone       *string    `json:"phone"`
 	DateOfBirth *time.Time `json:"dateOfBirth"`
 	University  *string    `json:"university"`

@@ -1,0 +1,243 @@
+---
+// The dark palettes the app takes for each university. Keep them in sync with
+// server/internal/config/universities.go.
+const themes = [
+	{ name: "Química", stamp: "Facultad de Química", career: "Química", primary: "#f47446", background: "#16181d", surface: "#1e2129", border: "#31353f" },
+	{ name: "Ingeniería", stamp: "Facultad de Ingeniería", career: "Ingeniería en Computación", primary: "#52b8f0", background: "#0a1219", surface: "#101b24", border: "#1f313f" },
+	{ name: "Derecho", stamp: "Facultad de Derecho", career: "Abogacía", primary: "#7fa3d9", background: "#0e1219", surface: "#151b26", border: "#273246" },
+	{ name: "Humanidades", stamp: "Facultad de Humanidades", career: "Historia", primary: "#d95a6a", background: "#171012", surface: "#201719", border: "#38282c" },
+	{ name: "ORT", stamp: "Universidad ORT Uruguay", career: "Ingeniería en Sistemas", primary: "#b25a70", background: "#150d10", surface: "#1e1418", border: "#36262c" },
+	{ name: "Católica", stamp: "Universidad Católica del Uruguay", career: "Psicología", primary: "#4b9ef9", background: "#0c101f", surface: "#131829", border: "#252e4a" },
+];
+
+const toStyle = ({ primary, background, surface, border }: (typeof themes)[number]) =>
+	`--theme:${primary};--theme-bg:${background};--theme-surface:${surface};--theme-border:${border}`;
+---
+
+<section id="themes" style={toStyle(themes[0])}>
+	<div class="content">
+		<div>
+			<h2>Se viste de tu facultad</h2>
+			<p class="intro">
+				Cuando entrás, la app toma los colores de donde estudiás. Probá con la
+				tuya.
+			</p>
+			<div class="options" role="group" aria-label="Facultad">
+				{
+					themes.map((theme, i) => (
+						<button
+							type="button"
+							aria-pressed={i === 0 ? "true" : "false"}
+							data-style={toStyle(theme)}
+							data-stamp={theme.stamp}
+							data-career={theme.career}
+						>
+							<i style={`background:${theme.primary}`} />
+							{theme.name}
+						</button>
+					))
+				}
+			</div>
+		</div>
+
+		<div class="card">
+			<p class="label">UniWave · Estudiante</p>
+			<div class="person">
+				<span class="avatar" aria-hidden="true">A</span>
+				<div>
+					<p class="name">Ana Pérez</p>
+					<p class="handle">@ana</p>
+					<p class="career" data-slot="career">{themes[0].career}</p>
+				</div>
+			</div>
+			<p class="university" data-slot="stamp" aria-live="polite">{themes[0].stamp}</p>
+			<p class="stats">
+				<span><b>9</b> publicaciones</span>
+				<span><b>24</b> seguidores</span>
+				<span><b>31</b> siguiendo</span>
+			</p>
+		</div>
+	</div>
+</section>
+
+<script>
+	const section = document.querySelector<HTMLElement>("#themes")!;
+	const buttons = section.querySelectorAll<HTMLButtonElement>("button");
+
+	buttons.forEach((button) =>
+		button.addEventListener("click", () => {
+			const { style = "", stamp = "", career = "" } = button.dataset;
+			section.style.cssText = style;
+			section.querySelector('[data-slot="stamp"]')!.textContent = stamp;
+			section.querySelector('[data-slot="career"]')!.textContent = career;
+			buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+		}),
+	);
+</script>
+
+<style>
+	#themes {
+		padding: 6rem 1.5rem;
+		background: var(--theme-bg);
+		border-block: 1px solid var(--theme-border);
+		transition: background 0.4s ease;
+	}
+
+	.content {
+		display: grid;
+		gap: 3.5rem;
+		max-width: 71rem;
+		margin: 0 auto;
+	}
+
+	h2 {
+		margin: 0 0 1rem;
+		font-size: clamp(2.4rem, 5.4vw, 4.4rem);
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.03em;
+		text-wrap: balance;
+	}
+
+	.intro {
+		max-width: 27rem;
+		margin: 0 0 2rem;
+		color: var(--text-muted);
+		font-size: 1.15rem;
+	}
+
+	.options {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+
+	button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+		min-height: 44px;
+		padding: 0 1rem;
+		border: 1.5px solid var(--theme-border);
+		border-radius: 999px;
+		background: none;
+		color: var(--text-color);
+		font: 600 0.95rem var(--font-body);
+		cursor: pointer;
+	}
+
+	button i {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+	}
+
+	button:hover {
+		background: var(--theme-surface);
+	}
+
+	button[aria-pressed="true"] {
+		border-color: var(--theme);
+		background: var(--theme-surface);
+	}
+
+	.card {
+		align-self: center;
+		padding: 1.6rem;
+		border: 1.5px solid color-mix(in srgb, var(--theme) 30%, transparent);
+		border-radius: 16px;
+		background: var(--theme-surface);
+		box-shadow: 6px 6px 0 color-mix(in srgb, var(--theme) 45%, var(--theme-bg));
+		transition:
+			background 0.4s ease,
+			box-shadow 0.4s ease;
+	}
+
+	.card p {
+		margin: 0;
+	}
+
+	.label {
+		color: var(--text-muted);
+		font: 600 0.7rem var(--font-mono);
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.person {
+		display: flex;
+		align-items: center;
+		gap: 1.1rem;
+		margin: 1.3rem 0;
+	}
+
+	.avatar {
+		display: grid;
+		flex-shrink: 0;
+		place-items: center;
+		width: 88px;
+		height: 88px;
+		border: 2px solid color-mix(in srgb, var(--theme) 55%, transparent);
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--theme) 16%, transparent);
+		color: var(--theme);
+		font: 800 2.4rem var(--font-display);
+	}
+
+	.name {
+		font: 800 1.6rem/1.2 var(--font-display);
+		letter-spacing: -0.02em;
+	}
+
+	.handle {
+		color: var(--theme);
+		font: 600 0.85rem/1.8 var(--font-mono);
+	}
+
+	.career {
+		color: var(--text-muted);
+	}
+
+	.university {
+		width: fit-content;
+		padding: 0.35rem 0.75rem;
+		border: 1.5px solid color-mix(in srgb, var(--theme) 45%, transparent);
+		border-radius: 4px;
+		color: var(--theme);
+		font: 600 0.75rem var(--font-mono);
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		transform: rotate(-1deg);
+	}
+
+	.card .stats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1.2rem;
+		margin-top: 1.3rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--theme-border);
+		color: var(--text-muted);
+		font-size: 0.95rem;
+	}
+
+	.stats b {
+		color: var(--text-color);
+	}
+
+	button:focus-visible {
+		outline-color: var(--theme);
+		border-radius: 999px;
+	}
+
+	@media (min-width: 860px) {
+		#themes {
+			padding: 8rem 2.5rem;
+		}
+
+		.content {
+			grid-template-columns: 1.1fr 0.9fr;
+			gap: 5rem;
+		}
+	}
+</style>

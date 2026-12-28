@@ -1,266 +1,119 @@
 ---
 const features = [
 	{
-		img: "/examples/example3.jpg",
-		emoji: "📱",
-		title: "Publicaciones",
-		description: "Compartí fotos, dudas y novedades, y elegí si las ven todos, tus amigos o solo vos",
+		img: "/screens/explore.jpg",
+		alt: "Explorar, con los próximos eventos y gente para seguir",
+		title: "Encontrá a tu gente",
+		text: "Buscá por nombre, carrera o facultad y seguí a quien quieras. Te sugerimos primero a quienes ya te siguen y a los de tu facultad.",
 	},
 	{
-		img: "/examples/example4.jpg",
-		emoji: "🔎",
-		title: "Gente de tu carrera",
-		description: "Buscá por nombre, carrera o facultad, y seguí a quien quieras",
+		img: "/screens/event.jpg",
+		alt: "Un evento, con su fecha, lugar y el botón para anotarse",
+		title: "Sumate a lo que viene",
+		text: "Un repaso antes del parcial, un partido, una charla. Te anotás con un toque o armás el tuyo.",
 	},
 	{
-		img: "/examples/example6.jpg",
-		emoji: "📅",
-		title: "Eventos",
-		description: "Enterate de lo que viene, anotate con un toque o armá el tuyo",
-	},
-	{
-		img: "/examples/example5.jpg",
-		emoji: "👤",
-		title: "Tu perfil",
-		description: "Tus publicaciones, tu carrera y tu facultad, en un solo lugar",
-	},
-	{
-		img: "/examples/example2.jpg",
-		emoji: "📝",
-		title: "Registro en dos pasos",
-		description: "Creá tu cuenta con el correo de tu universidad",
-	},
-	{
-		img: "/examples/example1.jpg",
-		emoji: "🌊",
-		title: "Una app con onda",
-		description: "Entrás y la app se tiñe con los colores de tu facultad",
+		img: "/screens/post.jpg",
+		alt: "Una publicación nueva, con la opción de quién puede verla",
+		title: "Contá lo que pasa",
+		text: "Fotos, dudas y novedades. En cada publicación elegís si la ven todos, tus amigos o solo vos.",
 	},
 ];
 ---
 
 <section id="features">
-	<div class="features-header">
-		<span class="stamp">Funcionalidades</span>
-		<h2>La cartelera: así se ve por dentro</h2>
-		<p>Capturas de la app con datos de ejemplo, colgadas como en la cartelera de tu facultad</p>
-		<p class="board-note">
-			El tema visual se adapta a cada universidad — estas capturas usan el de la
-			Facultad de Química · UDELAR
-		</p>
-	</div>
-
-	<div class="board">
-		{
-			features.map((feature) => (
-				<article class="pinned">
-					<span class="tape" aria-hidden="true" />
-					<div class="shot">
-						<img src={feature.img} alt={`UniWave — ${feature.title}`} loading="lazy" />
+	{
+		features.map(({ img, alt, title, text }) => (
+			<article>
+				<div class="text">
+					<h2>{title}</h2>
+					<p>{text}</p>
+				</div>
+				<div class="stage">
+					<div class="phone">
+						<img src={img} width="780" height="1688" alt={alt} loading="lazy" />
 					</div>
-					<h3>
-						<span class="feature-emoji" aria-hidden="true">{feature.emoji}</span>
-						{feature.title}
-					</h3>
-					<p>{feature.description}</p>
-				</article>
-			))
-		}
-	</div>
-
-	<div class="scroll-hint" aria-hidden="true">
-		<span></span>
-		<span></span>
-		<span></span>
-	</div>
+				</div>
+			</article>
+		))
+	}
+	<p class="note">Las capturas usan datos de ejemplo.</p>
 </section>
 
 <style>
 	#features {
-		background:
-			radial-gradient(ellipse 50% 45% at 20% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 70%),
-			var(--bg-secondary);
-		padding: 5rem 2rem 6rem;
-	}
-
-	.features-header {
-		text-align: center;
-		margin-bottom: 4rem;
-	}
-
-	.features-header h2 {
-		color: var(--text-color);
-		font-size: clamp(1.85rem, 3.5vw, 2.6rem);
-		margin: 1.5rem 0 0.875rem;
-		font-weight: 800;
-		letter-spacing: -0.02em;
-		line-height: 1.15;
-	}
-
-	.features-header p {
-		color: var(--text-muted);
-		font-size: 1.1rem;
+		max-width: 76rem;
 		margin: 0 auto;
-		max-width: 540px;
-		line-height: 1.7;
+		padding: 5rem 1.5rem 6rem;
 	}
 
-	/* Small mono footnote, in the landing's utility-label voice */
-	.features-header .board-note {
-		font-family: var(--font-mono);
-		font-size: 0.72rem;
-		letter-spacing: 0.06em;
-		color: var(--primary-light);
-		opacity: 0.85;
-		margin-top: 0.875rem;
-		max-width: 600px;
-	}
-
-	.board {
+	article {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 2.5rem 2rem;
-		max-width: 1160px;
-		margin: 0 auto;
+		gap: 2rem;
+		margin-bottom: 5rem;
 	}
 
-	.pinned {
-		position: relative;
-		background: var(--text-color);
-		border-radius: 6px;
-		padding: 0.875rem 0.875rem 1.25rem;
-		box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
-		transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-					box-shadow 0.35s ease;
-	}
-
-	/* Each note hangs at its own slight angle, like real pinned paper */
-	.pinned:nth-child(6n + 1) { transform: rotate(-1.6deg); }
-	.pinned:nth-child(6n + 2) { transform: rotate(1.3deg); }
-	.pinned:nth-child(6n + 3) { transform: rotate(-0.8deg); }
-	.pinned:nth-child(6n + 4) { transform: rotate(1.6deg); }
-	.pinned:nth-child(6n + 5) { transform: rotate(-1.1deg); }
-	.pinned:nth-child(6n + 6) { transform: rotate(0.9deg); }
-
-	.pinned:hover {
-		transform: rotate(0deg) translateY(-8px);
-		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55), 0 0 40px rgba(99, 102, 241, 0.15);
-	}
-
-	.tape {
-		position: absolute;
-		top: -13px;
-		left: 50%;
-		width: 96px;
-		height: 27px;
-		transform: translateX(-50%) rotate(-2.5deg);
-		background: rgba(165, 180, 252, 0.4);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-		z-index: 1;
-	}
-
-	.shot {
-		border-radius: 4px;
-		overflow: hidden;
-		aspect-ratio: 9 / 12;
-	}
-
-	.shot img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: top;
-		display: block;
-	}
-
-	.pinned h3 {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		color: var(--bg-secondary);
-		font-size: 1.15rem;
-		margin: 1rem 0.25rem 0.3rem;
-		font-weight: 700;
-		letter-spacing: -0.01em;
-	}
-
-	.feature-emoji {
-		font-size: 1.1rem;
+	h2 {
+		margin: 0 0 1rem;
+		font-size: clamp(2.4rem, 5.4vw, 4.4rem);
+		font-weight: 800;
 		line-height: 1;
+		letter-spacing: -0.03em;
+		text-wrap: balance;
 	}
 
-	.pinned p {
-		color: rgba(13, 21, 38, 0.68);
-		margin: 0 0.25rem;
-		font-size: 0.9rem;
-		line-height: 1.55;
+	.text p {
+		max-width: 27rem;
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 1.15rem;
 	}
 
-	/* Scroll hint dots — only show on mobile */
-	.scroll-hint {
-		display: none;
+	/* The phone comes out of the lower edge */
+	.stage {
+		display: flex;
 		justify-content: center;
-		gap: 5px;
-		margin-top: 1.5rem;
+		height: 27rem;
+		padding-top: 2.75rem;
+		overflow: hidden;
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		border-radius: 24px;
 	}
 
-	.scroll-hint span {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: var(--primary-color);
-		opacity: 0.35;
+	.phone {
+		width: 17.5rem;
 	}
 
-	.scroll-hint span:first-child {
-		opacity: 1;
+	.note {
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 0.875rem;
+		text-align: center;
 	}
 
-	@media (max-width: 1024px) {
-		.board {
-			grid-template-columns: repeat(2, 1fr);
-			max-width: 720px;
-		}
-	}
-
-	@media (max-width: 768px) {
+	@media (min-width: 860px) {
 		#features {
-			padding: 4rem 0 4.5rem;
+			padding: 7rem 2.5rem;
 		}
 
-		.features-header {
-			padding: 0 1.5rem;
-			margin-bottom: 3rem;
+		article {
+			grid-template-columns: 1fr 1fr;
+			align-items: center;
+			gap: 5rem;
 		}
 
-		.board {
-			display: flex;
-			overflow-x: auto;
-			scroll-snap-type: x mandatory;
-			-webkit-overflow-scrolling: touch;
-			gap: 1.5rem;
-			padding: 1rem 1.5rem 1.5rem;
-			scrollbar-width: none;
-			max-width: none;
+		article:nth-of-type(even) .text {
+			order: 1;
 		}
 
-		.board::-webkit-scrollbar {
-			display: none;
+		.stage {
+			height: 34rem;
+			padding-top: 3.5rem;
 		}
 
-		.pinned {
-			flex: 0 0 250px;
-			scroll-snap-align: center;
-		}
-
-		.scroll-hint {
-			display: flex;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.pinned:hover {
-			transform: none;
+		.phone {
+			width: 20rem;
 		}
 	}
 </style>

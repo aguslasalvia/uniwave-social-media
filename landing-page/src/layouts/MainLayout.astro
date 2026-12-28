@@ -3,6 +3,7 @@ import "../global.css";
 import Navbar from "../components/Navbar.astro";
 ---
 
+<!doctype html>
 <html lang="es">
 	<head>
 		<meta charset="utf-8" />
@@ -12,17 +13,13 @@ import Navbar from "../components/Navbar.astro";
 			name="description"
 			content="UniWave: la app para conectar con tu universidad. Compartí momentos, encontrá gente de tu carrera y sumate a los eventos de tu facu. Gratis para estudiantes."
 		/>
-		<link rel="icon" href="/logo.png" type="image/png" />
-		<link
-			href="https://cdn.boxicons.com/fonts/basic/boxicons.min.css"
-			rel="stylesheet"
-		/>
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
 		<title>UniWave — La red social de tu facu</title>
 	</head>
 	<body>
 		<Navbar />
-		<main class="fade-in">
+		<main>
 			<slot />
 		</main>
 	</body>

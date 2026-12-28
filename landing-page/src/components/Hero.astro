@@ -1,0 +1,273 @@
+---
+import WaveMark from "./WaveMark.astro";
+
+const lines = ["Toda tu facu,", "en una sola", "app."];
+const bubbles = [
+	{ left: "6%", size: 12, duration: 8, delay: 0 },
+	{ left: "31%", size: 20, duration: 11, delay: 3 },
+	{ left: "52%", size: 9, duration: 7, delay: 1.5 },
+	{ left: "74%", size: 24, duration: 12, delay: 5 },
+	{ left: "93%", size: 14, duration: 9, delay: 2 },
+];
+---
+
+<section id="hero">
+	<div class="wave far" aria-hidden="true"></div>
+	<div class="wave middle" aria-hidden="true"></div>
+
+	<p class="eyebrow stamp">Por estudiantes, para estudiantes</p>
+	<h1 class="title">{lines.map((line) => <span>{line}</span>)}</h1>
+
+	<!-- The title is drawn again inside the water, in the color for it: the
+	     letters change right where the wave touches them. -->
+	<div class="wave front" aria-hidden="true">
+		<div class="title">{lines.map((line) => <span>{line}</span>)}</div>
+		{
+			bubbles.map(({ left, size, duration, delay }) => (
+				<i
+					class="bubble"
+					style={`left:${left};width:${size}px;height:${size}px;animation-duration:${duration}s;animation-delay:${delay}s`}
+				/>
+			))
+		}
+	</div>
+
+	<div class="wave shore" aria-hidden="true"></div>
+
+	<div class="body">
+		<p>
+			Compartí lo que pasa en el campus, encontrá gente de tu carrera y sumate a
+			los próximos eventos. Gratis, con tu correo .edu.uy.
+		</p>
+		<div class="actions">
+			<a class="button" href="#download">Descargar gratis</a>
+			<a class="more" href="#features">Ver cómo es</a>
+		</div>
+	</div>
+
+	<div class="visual">
+		<div class="buoy"><WaveMark size={76} /></div>
+		<div class="phone">
+			<img
+				src="/screens/feed.jpg"
+				width="780"
+				height="1688"
+				alt="El inicio de UniWave, con las publicaciones de la facultad"
+			/>
+		</div>
+	</div>
+</section>
+
+<style>
+	/* Its height is animated once, when the page opens */
+	@property --line {
+		syntax: "<length>";
+		inherits: true;
+		initial-value: 0px;
+	}
+
+	#hero {
+		--title-size: clamp(2.9rem, 13.2vw, 5.6rem);
+		--top: 6.5rem;
+		/* The front wave crosses the middle line of the title */
+		--level: calc(var(--top) + 3.6rem + var(--title-size) * 1.42 - 45px);
+
+		--line: var(--level);
+		position: relative;
+		overflow: hidden;
+		display: grid;
+		grid-template-columns: minmax(1.5rem, 1fr) minmax(0, 44rem) minmax(1.5rem, 1fr);
+		grid-template-rows: var(--top) 3.6rem auto auto auto;
+		animation: rise 1.7s cubic-bezier(0.3, 1.25, 0.5, 1);
+	}
+
+	@keyframes rise {
+		from {
+			--line: 105vh;
+		}
+	}
+
+	.wave {
+		--wave-top: var(--line);
+		background: var(--primary-color);
+	}
+
+	.far {
+		--wave-top: calc(var(--line) - 34px);
+		--wave-speed: 17s;
+		position: absolute;
+		inset: 0;
+		opacity: 0.25;
+	}
+
+	.middle {
+		--wave-top: calc(var(--line) - 14px);
+		--wave-speed: 11s;
+		position: absolute;
+		inset: 0;
+		opacity: 0.45;
+	}
+
+	.front {
+		--wave-speed: 7.5s;
+		grid-area: 1 / 1 / -1 / -1;
+		position: relative;
+		display: grid;
+		grid-template: subgrid / subgrid;
+		pointer-events: none;
+	}
+
+	/* The next section, washed by the water */
+	.shore {
+		--wave-top: 0px;
+		--wave-speed: 13s;
+		position: absolute;
+		z-index: 1;
+		inset: auto 0 -1px;
+		height: 92px;
+		background: var(--bg-color);
+	}
+
+	.eyebrow {
+		grid-area: 2 / 2;
+		position: relative;
+		place-self: start;
+		margin: 0;
+	}
+
+	.title {
+		grid-area: 3 / 2;
+		position: relative;
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--title-size);
+		font-weight: 800;
+		line-height: 0.94;
+		letter-spacing: -0.035em;
+		color: var(--text-color);
+	}
+
+	.title span {
+		display: block;
+		white-space: nowrap;
+	}
+
+	.front .title {
+		color: var(--bg-color);
+	}
+
+	.body {
+		grid-area: 4 / 2;
+		position: relative;
+		padding: 1.6rem 0 2.5rem;
+		color: var(--bg-color);
+	}
+
+	.body p {
+		max-width: 31rem;
+		margin: 0 0 1.75rem;
+		font-size: 1.15rem;
+		font-weight: 500;
+		line-height: 1.55;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1.25rem 1.75rem;
+	}
+
+	.button {
+		--button-shadow: var(--bg-color);
+	}
+
+	.more {
+		padding: 0.5rem 0;
+		color: inherit;
+		font-weight: 600;
+		text-underline-offset: 0.3em;
+	}
+
+	.actions a:focus-visible {
+		outline-color: var(--bg-color);
+	}
+
+	.visual {
+		grid-area: 5 / 2;
+		position: relative;
+		justify-self: center;
+		height: 27rem;
+	}
+
+	.phone {
+		width: min(17.5rem, 72vw);
+	}
+
+	.buoy {
+		display: none;
+	}
+
+	.bubble {
+		position: absolute;
+		bottom: -2rem;
+		border: 1.5px solid #fff;
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.25);
+		opacity: 0;
+		animation: bubble linear infinite;
+	}
+
+	@keyframes bubble {
+		15%,
+		75% {
+			opacity: 0.5;
+		}
+		to {
+			opacity: 0;
+			transform: translate(12px, -26rem);
+		}
+	}
+
+	@media (min-width: 960px) {
+		#hero {
+			--title-size: clamp(5.2rem, 8.9vw, 8.2rem);
+			--top: clamp(7rem, 15vh, 9rem);
+			grid-template-columns: minmax(2.5rem, 1fr) minmax(0, 47rem) minmax(0, 24rem) minmax(2.5rem, 1fr);
+			grid-template-rows: var(--top) 3.6rem auto 1fr;
+			min-height: min(100svh, 62rem);
+		}
+
+		.body {
+			padding: 2rem 0 10rem;
+		}
+
+		.visual {
+			grid-area: 2 / 3 / -1 / 4;
+			justify-self: end;
+			height: 0; /* the phone sinks below the edge instead of stretching it */
+		}
+
+		.phone {
+			width: clamp(17rem, 23vw, 21rem);
+			animation: bob 6s ease-in-out infinite;
+		}
+
+		.buoy {
+			--mark-color: var(--text-color);
+			--mark-wave: var(--primary-dark);
+			display: block;
+			position: absolute;
+			z-index: 1;
+			top: 8.5rem;
+			left: -2.4rem;
+			animation: bob 4.5s ease-in-out -2s infinite;
+		}
+	}
+
+	@keyframes bob {
+		50% {
+			transform: translateY(14px) rotate(1.2deg);
+		}
+	}
+</style>

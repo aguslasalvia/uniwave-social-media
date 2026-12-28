@@ -1,52 +1,65 @@
-.activation-container {
-	margin-top: 70px;
-	width: 700px;
-	height: 400px;
-	/* background-color: red; */
-	text-align: center;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	border-radius: 20px;
-	border: 2px solid var(--primary-color);
+/* The tide rises when the account is ready, like at the end of the sign-up */
+.activation {
+	--level: 48svh;
+	position: relative;
+	overflow: hidden;
+	min-height: 100svh;
 }
 
-.activation-container h1 {
-	color: var(--text-color);
-	text-decoration: underline var(--primary-color);
-	font-weight: 600;
+.activation.success {
+	--level: 30px; /* right under the navbar */
 }
 
-.activation-container p {
+.activation.error {
+	--level: 78svh;
+}
+
+@property --level {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
+
+.activation {
+	transition: --level 1.4s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+.activation .wave {
+	--wave-top: var(--level);
+	position: absolute;
+	inset: 0;
+	background: var(--primary-color);
+}
+
+.activation .far {
+	--wave-top: calc(var(--level) - 28px);
+	--wave-speed: 15s;
+	opacity: 0.35;
+}
+
+.activation .message {
+	position: relative;
+	max-width: 76rem;
+	margin: 0 auto;
+	padding: 9rem clamp(1.5rem, 4vw, 2.5rem) 0;
+	transition: color 0.6s ease;
+}
+
+.activation.success .message {
+	color: var(--bg-color);
+}
+
+.activation h1 {
+	margin: 0 0 1rem;
+	font-size: clamp(2.8rem, 9vw, 5.5rem);
+	font-weight: 800;
+	line-height: 0.96;
+	letter-spacing: -0.03em;
+}
+
+.activation p {
+	max-width: 30rem;
+	margin: 0;
+	font-size: 1.2rem;
 	font-weight: 500;
-}
-
-.activation-container i {
-	font-size: 50px;
-}
-
-.waiting {
-	color: var(--primary-color) !important;
-}
-
-.error {
-	color: red;
-}
-
-.success {
-	color: rgb(8, 185, 8);
-}
-
-
-@media (max-width:712px) {
-	.activation-container {
-		width: 500px;
-	}
-}
-
-@media (max-width:500px) {
-	.activation-container {
-		width: 300px;
-	}
 }

@@ -1,26 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@500;600&family=Caveat:wght@500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@500;600&display=swap');
 
 :root {
 	--bg-color: #080c18;
 	--bg-secondary: #0d1526;
 	--text-color: #f1f5f9;
-	--text-muted: rgba(241, 245, 249, 0.55);
+	--text-muted: rgba(241, 245, 249, 0.68);
 	--primary-color: #818cf8;
 	--primary-light: #a5b4fc;
 	--primary-dark: #6366f1;
-	--purple: #a78bfa;
-	--card-bg: rgba(255, 255, 255, 0.035);
-	--card-hover: rgba(255, 255, 255, 0.065);
 	--border-color: rgba(129, 140, 248, 0.1);
 	--border-hover: rgba(129, 140, 248, 0.28);
-	--shadow-sm: 0 4px 20px rgba(99, 102, 241, 0.15);
-	--shadow-md: 0 8px 40px rgba(99, 102, 241, 0.25);
-	--shadow-lg: 0 20px 60px rgba(99, 102, 241, 0.3);
 
 	--font-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
 	--font-body: 'Instrument Sans', system-ui, -apple-system, sans-serif;
 	--font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-	--font-hand: 'Caveat', cursive;
 }
 
 * {
@@ -69,53 +62,70 @@ summary:focus-visible {
 	transform: rotate(-1deg);
 }
 
-/* Highlighter swipe behind a phrase, like marking class notes */
-.mark {
-	position: relative;
-	white-space: nowrap;
-	z-index: 0;
+/* Sea with a moving crest, `--wave-top` below the top of the element. Whatever
+   is inside is cut by the wave too. */
+.wave {
+	--crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 90' preserveAspectRatio='none'%3E%3Cpath d='M0 45 q300 -56 600 0 t600 0 V90 H0Z'/%3E%3C/svg%3E");
+	--wave-length: max(100vw, 640px);
+	mask:
+		var(--crest) 0 var(--wave-top) / var(--wave-length) 90px repeat-x,
+		linear-gradient(#000 0 0) 0 calc(var(--wave-top) + 89px) / 100% 100% no-repeat;
+	animation: drift var(--wave-speed, 9s) linear infinite;
 }
 
-.mark::before {
-	content: '';
-	position: absolute;
-	inset: 52% -0.18em -0.02em -0.12em;
-	background: rgba(99, 102, 241, 0.45);
-	z-index: -1;
-	transform: skew(-10deg) rotate(-0.8deg);
-	border-radius: 4px;
-	transform-origin: left center;
-	animation: marker-swipe 550ms cubic-bezier(0.22, 1, 0.36, 1) 450ms backwards;
-}
-
-@keyframes marker-swipe {
-	from { transform: skew(-10deg) rotate(-0.8deg) scaleX(0); }
-	to { transform: skew(-10deg) rotate(-0.8deg) scaleX(1); }
-}
-
-@keyframes fade-in {
+@keyframes drift {
 	from {
-		opacity: 0;
-		transform: translateY(16px);
+		mask-position: 0 var(--wave-top), 0 calc(var(--wave-top) + 89px);
 	}
 	to {
-		opacity: 1;
-		transform: translateY(0);
+		mask-position: calc(-1 * var(--wave-length)) var(--wave-top), 0 calc(var(--wave-top) + 89px);
 	}
 }
 
-.fade-in {
-	opacity: 0;
-	animation: fade-in 800ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+/* The app's primary button: it sinks onto its hard shadow when pressed */
+.button {
+	display: inline-block;
+	padding: 0.95rem 1.75rem;
+	border-radius: 12px;
+	background: var(--text-color);
+	color: var(--bg-color);
+	box-shadow: 4px 4px 0 var(--button-shadow, var(--primary-color));
+	font: 700 1.05rem var(--font-display);
+	text-decoration: none;
+	transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.button:hover {
+	transform: translate(2px, 2px);
+	box-shadow: 2px 2px 0 var(--button-shadow, var(--primary-color));
+}
+
+.button:active {
+	transform: translate(4px, 4px);
+	box-shadow: none;
+}
+
+.phone {
+	flex-shrink: 0;
+	height: fit-content;
+	padding: 9px;
+	border-radius: 40px;
+	background: #05070e;
+	box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+}
+
+.phone img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 31px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.fade-in {
-		animation: none;
-		opacity: 1;
-	}
-	* {
-		animation-duration: 0.01ms !important;
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
 		transition-duration: 0.01ms !important;
 	}
 }

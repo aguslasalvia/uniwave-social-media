@@ -1,6 +1,7 @@
 ---
+import WaveMark from "./WaveMark.astro";
+
 const links = [
-	{ label: "Inicio", href: "/#" },
 	{ label: "Funciones", href: "/#features" },
 	{ label: "Descargar", href: "/#download" },
 	{ label: "Contacto", href: "/#contact" },
@@ -11,7 +12,7 @@ const links = [
 <header>
 	<nav>
 		<a href="/#" class="logo">
-			<img src="/logo.png" alt="UniWave" />
+			<WaveMark />
 			<span>UniWave</span>
 		</a>
 
@@ -24,7 +25,7 @@ const links = [
 		</ul>
 
 		<div class="nav-right">
-			<a class="btn-download" href="/#download">Descargar</a>
+			<a class="btn-download button" href="/#download">Descargar</a>
 			<button class="hamburger" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu">
 				<svg class="icon-menu" width="22" height="22" viewBox="0 0 22 22" fill="none">
 					<line x1="2" y1="6" x2="20" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -47,7 +48,7 @@ const links = [
 				</li>
 			))}
 		</ul>
-		<a class="mobile-cta" href="/#download">Descargar App</a>
+		<a class="mobile-cta button" href="/#download">Descargar App</a>
 	</div>
 </header>
 
@@ -61,6 +62,12 @@ const links = [
 		mobileMenu?.classList.remove('open');
 		mobileMenu?.setAttribute('aria-hidden', 'true');
 	}
+
+	// Transparent over the sky of the hero
+	const header = document.querySelector('header')!;
+	const updateHeader = () => header.classList.toggle('scrolled', window.scrollY > 24);
+	updateHeader();
+	window.addEventListener('scroll', updateHeader, { passive: true });
 
 	hamburger?.addEventListener('click', () => {
 		const isOpen = hamburger.getAttribute('aria-expanded') === 'true';
@@ -85,9 +92,12 @@ const links = [
 		position: fixed;
 		top: 0;
 		z-index: 1000;
-		background: rgba(8, 12, 24, 0.85);
-		backdrop-filter: blur(14px);
-		-webkit-backdrop-filter: blur(14px);
+		transition: background 0.25s ease;
+	}
+
+	header.scrolled,
+	header:has(.mobile-menu.open) {
+		background: var(--bg-color);
 		border-bottom: 1px solid var(--border-color);
 	}
 
@@ -95,9 +105,9 @@ const links = [
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		max-width: 1200px;
+		max-width: 76rem;
 		margin: 0 auto;
-		padding: 0.875rem 2rem;
+		padding: 0.875rem 2.5rem;
 		gap: 2rem;
 	}
 
@@ -107,12 +117,6 @@ const links = [
 		gap: 0.7rem;
 		text-decoration: none;
 		flex-shrink: 0;
-	}
-
-	.logo img {
-		width: 34px;
-		height: 34px;
-		border-radius: 9px;
 	}
 
 	.logo span {
@@ -155,21 +159,8 @@ const links = [
 	}
 
 	.btn-download {
-		background: var(--text-color);
-		color: var(--bg-color);
-		padding: 0.55rem 1.2rem;
-		border-radius: 10px;
-		font-weight: 600;
-		font-size: 0.875rem;
-		text-decoration: none;
-		transition: transform 0.2s ease, box-shadow 0.2s ease;
-		box-shadow: 3px 3px 0 var(--primary-dark);
-		white-space: nowrap;
-	}
-
-	.btn-download:hover {
-		transform: translate(-2px, -2px);
-		box-shadow: 5px 5px 0 var(--primary-dark);
+		padding: 0.55rem 1.1rem;
+		font-size: 0.9rem;
 	}
 
 	.hamburger {
@@ -209,8 +200,6 @@ const links = [
 		overflow: hidden;
 		max-height: 0;
 		transition: max-height 0.38s cubic-bezier(0.16, 1, 0.3, 1);
-		background: rgba(8, 12, 24, 0.98);
-		border-top: 1px solid var(--border-color);
 	}
 
 	.mobile-menu.open {
@@ -244,21 +233,8 @@ const links = [
 
 	.mobile-cta {
 		display: block;
-		margin: 0.75rem 1rem 1rem;
-		padding: 0.875rem;
+		margin: 0.75rem 1.25rem 1.5rem;
 		text-align: center;
-		background: var(--text-color);
-		color: var(--bg-color);
-		text-decoration: none;
-		border-radius: 12px;
-		font-weight: 600;
-		font-size: 0.95rem;
-		box-shadow: 3px 3px 0 var(--primary-dark);
-		transition: opacity 0.2s ease;
-	}
-
-	.mobile-cta:hover {
-		opacity: 0.9;
 	}
 
 	@media (max-width: 900px) {
@@ -281,7 +257,7 @@ const links = [
 
 	@media (max-width: 600px) {
 		nav {
-			padding: 0.875rem 1.25rem;
+			padding: 0.875rem 1.5rem;
 		}
 	}
 </style>

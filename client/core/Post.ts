@@ -1,3 +1,6 @@
+// Posts per page returned by the API. A shorter page is the last one.
+export const POSTS_PAGE_SIZE = 20;
+
 export interface PostAuthor {
   id: string;
   username: string;
@@ -34,16 +37,9 @@ export interface PostForm {
 
 export interface Comment {
   id: string;
-  postId: string;
-  userId: string;
-  user: {
-    name: string;
-    avatar: string;
-    university: string;
-  };
+  user: PostAuthor;
   content: string;
-  likes: number;
-  createdAt: string;
+  createdAt: number;
 }
 
 export interface CreateCommentForm {

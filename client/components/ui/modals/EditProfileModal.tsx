@@ -16,6 +16,12 @@ import { SectionLabel } from "@/components/ui/themed";
 import { ToastHost, useToast } from "@/components/ui/toast";
 import { userService } from "@/services/userService";
 import { useColors } from "@/hooks/useColors";
+import {
+  isUniversityEmail,
+  isValidPassword,
+  PASSWORD_ERROR,
+  UNIVERSITY_EMAIL_ERROR,
+} from "@/utils/validation";
 
 interface EditProfileModalProps {
   visible: boolean;
@@ -78,6 +84,19 @@ export function EditProfileModal({
   };
 
   const handleSave = async () => {
+    if (form.email !== initialData.email && !isUniversityEmail(form.email)) {
+      showToast(UNIVERSITY_EMAIL_ERROR, "error");
+      return;
+    }
+    if (form.password && !isValidPassword(form.password)) {
+      showToast(PASSWORD_ERROR, "error");
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      showToast("Las contraseñas no coinciden", "error");
+      return;
+    }
+
     const payload: any = {
       id: form.id,
     };
@@ -98,12 +117,17 @@ export function EditProfileModal({
     if (form.currentPassword) payload.oldPassword = form.currentPassword;
     if (form.password) payload.password = form.password;
 
-    const response = await userService.updateUserProfile(payload);
-    if (response) {
+    try {
+      const { pendingEmail } = await userService.updateUserProfile(payload);
       onClose();
-      showToast("Usuario actualizado exitosamente", "success");
-    } else {
-      showToast("No se pudo actualizar. Por favor reintenta más tarde", "error");
+      showToast(
+        pendingEmail
+          ? `Para cambiar tu correo, confirmalo desde el mail que mandamos a ${pendingEmail}`
+          : "Usuario actualizado exitosamente",
+        "success",
+      );
+    } catch (error: any) {
+      showToast(error.message, "error");
     }
   };
 

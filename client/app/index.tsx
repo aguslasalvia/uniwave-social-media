@@ -46,19 +46,28 @@ export default function LoginScreen() {
   };
 
   const handleRegister = async (registerData: RegisterForm) => {
+    const { emailSent } = await authService.register(registerData);
+    if (emailSent) {
+      showToast("Cuenta creada. Te mandamos un mail para activarla.", "success");
+    } else {
+      showToast(
+        "Cuenta creada, pero no pudimos mandar el mail. Pedilo de nuevo desde acá.",
+        "info",
+      );
+    }
+  };
+
+  const handleResendActivation = async () => {
+    if (!form.email) {
+      showToast("Escribí tu correo para reenviarte el mail", "error");
+      return;
+    }
+
     try {
-      const register = await authService.register(registerData);
-      if (register) {
-        setShowRegisterModal(false);
-        showToast("Usuario registrado exitosamente", "success");
-      } else {
-        showToast(
-          "No se pudo registrar el usuario. Por favor, inténtalo de nuevo más tarde.",
-          "error",
-        );
-      }
+      await authService.resendActivation(form.email);
+      showToast("Si la cuenta está sin activar, te mandamos el mail", "success");
     } catch (error: any) {
-      throw error;
+      showToast(error.message, "error");
     }
   };
 
@@ -135,6 +144,17 @@ export default function LoginScreen() {
                   </ThemedText>
                 </TouchableOpacity>
               </View>
+
+              <TouchableOpacity
+                style={styles.resendLink}
+                onPress={handleResendActivation}
+              >
+                <ThemedText
+                  style={[styles.registerLinkText, { color: colors.textMuted }]}
+                >
+                  ¿No te llegó el mail de activación? Reenviar
+                </ThemedText>
+              </TouchableOpacity>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -198,6 +218,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     marginTop: 18,
+  },
+  resendLink: {
+    alignItems: "center",
   },
   registerLinkText: {
     fontSize: 14,

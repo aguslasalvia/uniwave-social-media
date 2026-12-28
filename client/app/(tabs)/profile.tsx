@@ -7,7 +7,7 @@ import {
   Users,
   Waves,
 } from "lucide-react-native";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   ScrollView,
@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
+  CommentsModal,
   EditProfileModal,
   EmptyState,
   GhostButton,
@@ -65,7 +66,9 @@ export default function ProfileScreen() {
     refresh,
     loadMore,
     toggleLike,
+    countNewComment,
   } = usePostList(fetchPage);
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
 
   // The tab stays mounted, so reload on focus to reflect new posts and follows.
   useFocusEffect(
@@ -77,6 +80,22 @@ export default function ProfileScreen() {
       loadStats();
       refresh();
     }, [refresh]),
+  );
+
+  // Memoized because the edit form resets whenever it receives a new object.
+  const initialData = useMemo(
+    () =>
+      userProfile && {
+        id: userProfile.id,
+        name: userProfile.fullName,
+        username: userProfile.username,
+        email: userProfile.email,
+        phone: userProfile.phone,
+        dateOfBirth: userProfile.dateOfBirth.split("T")[0],
+        university: userProfile.university,
+        career: userProfile.career,
+      },
+    [userProfile],
   );
 
   const handleOpenEditModal = () => {
@@ -226,6 +245,7 @@ export default function ProfileScreen() {
                         image={post.imageUrl}
                         createdAt={post.createdAt}
                         onLike={() => toggleLike(post)}
+                        onComment={() => setCommentsPostId(post.id)}
                       />
                     </React.Fragment>
                   ))}
@@ -266,21 +286,18 @@ export default function ProfileScreen() {
               <View style={styles.bottomPadding} />
             </ScrollView>
 
+            <CommentsModal
+              postId={commentsPostId}
+              onClose={() => setCommentsPostId(null)}
+              onCommentAdded={countNewComment}
+            />
+
             {/* Edit profile modal */}
-            {userProfile && (
+            {initialData && (
               <EditProfileModal
                 visible={showEditModal}
                 onClose={() => setShowEditModal(false)}
-                initialData={{
-                  id: userProfile.id,
-                  name: userProfile.fullName,
-                  username: userProfile.username,
-                  email: userProfile.email,
-                  phone: userProfile.phone,
-                  dateOfBirth: userProfile.dateOfBirth.split("T")[0],
-                  university: userProfile.university,
-                  career: userProfile.career,
-                }}
+                initialData={initialData}
               />
             )}
           </>

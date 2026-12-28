@@ -1,6 +1,7 @@
 import { PublicProfile, UserProfile } from "@/core/User";
 import { setUserProfile } from "@/hooks/useUserProfile";
 import api from "@/utils/api";
+import { getErrorMessage } from "@/utils/errors";
 import { storage } from "@/utils/storage";
 
 const USER_PROFILE_KEY = "user_profile";
@@ -25,18 +26,28 @@ export const userService = {
     }
   },
 
-  async updateUserProfile(updateForm: object): Promise<UserProfile | null> {
+  // A new email is not applied until its owner confirms it: it comes back as
+  // pendingEmail and the profile keeps the current one.
+  async updateUserProfile(
+    updateForm: object,
+  ): Promise<{ pendingEmail?: string }> {
     try {
       const response = await api.patch("/user/update", updateForm);
-      if (response.status !== 200) {
-        return null;
-      }
-      // Prefer the server's representation of the user, falling back to the form.
-      const updated = (response.data?.user ?? updateForm) as UserProfile;
-      await setUserProfile(updated);
-      return updated;
-    } catch {
-      return null;
+      await setUserProfile(response.data.user);
+      return { pendingEmail: response.data.pendingEmail };
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          {
+            400: "Revisá los datos y la contraseña actual",
+            409: "Ya existe una cuenta con ese correo",
+            429: "Pediste demasiados cambios de correo. Probá más tarde.",
+            502: "No pudimos mandar el mail de confirmación. No se guardó nada.",
+          },
+          "No se pudo actualizar. Por favor reintentá más tarde",
+        ),
+      );
     }
   },
 

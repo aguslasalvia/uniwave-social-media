@@ -1,8 +1,6 @@
-import { Post } from "@/core/Post";
+import { Comment, Post } from "@/core/Post";
 import api from "@/utils/api";
-
-// Posts per page returned by the API. A shorter page is the last one.
-export const POSTS_PAGE_SIZE = 20;
+import { getErrorMessage } from "@/utils/errors";
 
 export const postService = {
   // Pass the cursor of the last post received to get the next page.
@@ -20,13 +18,22 @@ export const postService = {
 
   // postData is a FormData instance built by CreatePostModal (multipart).
   createPost: async (postData: FormData) => {
-    const response = await api.post("/posts/create", postData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-    if (response.status === 201) {
-      return response.data;
+    try {
+      await api.post("/posts/create", postData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+    } catch (error) {
+      throw new Error(
+        getErrorMessage(
+          error,
+          {
+            413: "La imagen no puede superar los 10 MB",
+            415: "Solo se aceptan imágenes JPEG, PNG o WebP",
+          },
+          "No se pudo publicar. Probá de nuevo.",
+        ),
+      );
     }
-    throw new Error("Failed to create post");
   },
 
   likePost: async (postId: string) => {
@@ -59,7 +66,7 @@ export const postService = {
     return response.status === 200;
   },
 
-  fetchComments: async (postId: string) => {
+  fetchComments: async (postId: string): Promise<Comment[]> => {
     const response = await api.get(`/comments/?postId=${postId}`);
     return response.data ?? [];
   },

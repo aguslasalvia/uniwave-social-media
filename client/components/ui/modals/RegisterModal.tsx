@@ -28,6 +28,12 @@ import { Fonts, Radius } from "@/constants/Design";
 import { initialRegisterForm, RegisterForm } from "@/core/User";
 import { useColors } from "@/hooks/useColors";
 import { universityService } from "@/services/universityServices";
+import {
+  isUniversityEmail,
+  isValidPassword,
+  PASSWORD_ERROR,
+  UNIVERSITY_EMAIL_ERROR,
+} from "@/utils/validation";
 
 interface RegisterModalProps {
   visible: boolean;
@@ -83,8 +89,13 @@ export function RegisterModal({
       return;
     }
 
-    if (form.password.length < 8) {
-      showToast("La contraseña debe tener al menos 8 caracteres", "error");
+    if (!isUniversityEmail(form.email)) {
+      showToast(UNIVERSITY_EMAIL_ERROR, "error");
+      return;
+    }
+
+    if (!isValidPassword(form.password)) {
+      showToast(PASSWORD_ERROR, "error");
       return;
     }
 

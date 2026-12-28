@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
+  CommentsModal,
   EmptyState,
   GhostButton,
   PostCard,
@@ -44,8 +45,9 @@ export default function UserScreen() {
     (before?: string) => postService.fetchUserPosts(id, before),
     [id],
   );
-  const { posts, loading, refresh, loadMore, toggleLike } =
+  const { posts, loading, refresh, loadMore, toggleLike, countNewComment } =
     usePostList(fetchPage);
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -133,6 +135,7 @@ export default function UserScreen() {
                 image={item.imageUrl}
                 createdAt={item.createdAt}
                 onLike={() => toggleLike(item)}
+                onComment={() => setCommentsPostId(item.id)}
               />
             </View>
           )}
@@ -191,6 +194,12 @@ export default function UserScreen() {
           }
         />
       )}
+
+      <CommentsModal
+        postId={commentsPostId}
+        onClose={() => setCommentsPostId(null)}
+        onCommentAdded={countNewComment}
+      />
     </SafeAreaView>
   );
 }

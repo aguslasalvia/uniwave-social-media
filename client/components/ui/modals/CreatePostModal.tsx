@@ -31,7 +31,8 @@ import { useColors } from "@/hooks/useColors";
 interface CreatePostModalProps {
   visible: boolean;
   onClose: () => void;
-  onCreate: (data: any) => void;
+  // Rejects with the message to show when it could not be published.
+  onCreate: (data: FormData) => Promise<void>;
 }
 
 export function CreatePostModal({
@@ -46,6 +47,7 @@ export function CreatePostModal({
   const [privacy, setPrivacy] = useState("public"); // public, friends, private
   const [pickedImage, setPickedImage] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile>();
 
   useEffect(() => {
@@ -82,8 +84,16 @@ export function CreatePostModal({
       } as any);
     }
 
-    onCreate(formData);
-    handleClose();
+    setPublishing(true);
+    try {
+      await onCreate(formData);
+      handleClose();
+    } catch (error: any) {
+      // Keep the modal open so the text is not lost
+      showToast(error.message, "error");
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const handleClose = () => {
@@ -174,8 +184,9 @@ export function CreatePostModal({
         <ModalHeader
           title="Nueva publicación"
           onClose={handleClose}
-          actionLabel="Publicar"
+          actionLabel={publishing ? "Publicando..." : "Publicar"}
           onAction={handleCreate}
+          actionDisabled={publishing}
         />
 
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>

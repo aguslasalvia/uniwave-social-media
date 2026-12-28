@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
-import { Post } from "@/core/Post";
-import { POSTS_PAGE_SIZE, postService } from "@/services/postService";
+import { Post, POSTS_PAGE_SIZE } from "@/core/Post";
+import { postService } from "@/services/postService";
 
 // Paginated list of posts with likes, shared by the feed and the profiles.
 // fetchPage must be stable (module function or useCallback).
@@ -69,5 +69,20 @@ export function usePostList(fetchPage: (before?: string) => Promise<Post[]>) {
     }
   };
 
-  return { posts, loading, hasMore, refresh, loadMore, toggleLike };
+  const countNewComment = (postId: string) =>
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId ? { ...p, comments: p.comments + 1 } : p,
+      ),
+    );
+
+  return {
+    posts,
+    loading,
+    hasMore,
+    refresh,
+    loadMore,
+    toggleLike,
+    countNewComment,
+  };
 }

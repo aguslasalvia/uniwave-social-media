@@ -8,6 +8,10 @@ export const config = {
   environment: process.env.EXPO_PUBLIC_ENV || "development",
 };
 
+// Sample data from mocks/ instead of the API, so the app can be used without a
+// backend. __DEV__ is false in every build, so it can never reach production.
+export const USE_MOCKS = __DEV__ && config.environment === "development";
+
 // Shortcuts
 export const getApiUrl = (): string => config.apiUrl;
 export const getEnvironment = (): string => config.environment;

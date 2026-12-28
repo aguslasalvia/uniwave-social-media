@@ -1,15 +1,9 @@
 import {
   Bell,
-  BookOpen,
   Bookmark,
   Clock,
-  Code,
-  GraduationCap,
-  LucideIcon,
-  Mic,
-  PartyPopper,
+  Compass,
   SlidersHorizontal,
-  Trophy,
   Users,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
@@ -25,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   CategoryCard,
+  EmptyState,
   EventCard,
   SearchBar,
   SectionLabel,
@@ -35,112 +30,11 @@ import {
 import { withAlpha } from "@/constants/Colors";
 import { Fonts, Radius } from "@/constants/Design";
 import { useColors } from "@/hooks/useColors";
+import { exploreData } from "@/services/exploreService";
 
-// Mock data for categories
-const categories: {
-  id: number;
-  name: string;
-  icon: LucideIcon;
-  color: string;
-  count: number;
-}[] = [
-  { id: 1, name: "Eventos", icon: PartyPopper, color: "#f43f5e", count: 12 },
-  {
-    id: 2,
-    name: "Grupos de Estudio",
-    icon: BookOpen,
-    color: "#0ea5e9",
-    count: 8,
-  },
-  { id: 3, name: "Clubes", icon: Trophy, color: "#f59e0b", count: 15 },
-  { id: 4, name: "Tutorías", icon: GraduationCap, color: "#10b981", count: 6 },
-  { id: 5, name: "Hackathons", icon: Code, color: "#8b5cf6", count: 3 },
-  { id: 6, name: "Conferencias", icon: Mic, color: "#ec4899", count: 9 },
-];
-
-// Mock data for trending events
-const trendingEvents = [
-  {
-    id: 1,
-    title: "Hackathon Universitario 2024",
-    description: "48 horas de programación y innovación",
-    date: "15-17 Mar",
-    time: "9:00 AM",
-    location: "Auditorio Principal",
-    attendees: 156,
-    image: "https://picsum.photos/seed/uw-event-1/480/240",
-    category: "Hackathons",
-  },
-  {
-    id: 2,
-    title: "Conferencia de IA y Machine Learning",
-    description: "Descubre las últimas tendencias en IA",
-    date: "22 Mar",
-    time: "2:00 PM",
-    location: "Sala de Conferencias",
-    attendees: 89,
-    image: "https://picsum.photos/seed/uw-event-2/480/240",
-    category: "Conferencias",
-  },
-  {
-    id: 3,
-    title: "Grupo de Estudio: Matemáticas Avanzadas",
-    description: "Sesión de repaso para exámenes finales",
-    date: "20 Mar",
-    time: "6:00 PM",
-    location: "Biblioteca Central",
-    attendees: 23,
-    image: "https://picsum.photos/seed/uw-event-3/480/240",
-    category: "Grupos de Estudio",
-  },
-  {
-    id: 4,
-    title: "Club de Emprendimiento",
-    description: "Networking y presentación de startups",
-    date: "25 Mar",
-    time: "7:00 PM",
-    location: "Centro de Innovación",
-    attendees: 67,
-    image: "https://picsum.photos/seed/uw-event-4/480/240",
-    category: "Clubes",
-  },
-];
-
-// Mock data for study groups
-const studyGroups = [
-  {
-    id: 1,
-    name: "Programación React",
-    members: 12,
-    subject: "Desarrollo Web",
-    nextSession: "Mañana 3:00 PM",
-    avatar: "https://picsum.photos/seed/uw-group-1/96/96",
-  },
-  {
-    id: 2,
-    name: "Cálculo Diferencial",
-    members: 8,
-    subject: "Matemáticas",
-    nextSession: "Hoy 5:00 PM",
-    avatar: "https://picsum.photos/seed/uw-group-2/96/96",
-  },
-  {
-    id: 3,
-    name: "Física Cuántica",
-    members: 15,
-    subject: "Física",
-    nextSession: "Viernes 2:00 PM",
-    avatar: "https://picsum.photos/seed/uw-group-3/96/96",
-  },
-  {
-    id: 4,
-    name: "Historia del Arte",
-    members: 6,
-    subject: "Arte",
-    nextSession: "Lunes 4:00 PM",
-    avatar: "https://picsum.photos/seed/uw-group-4/96/96",
-  },
-];
+const { categories, trendingEvents, studyGroups } = exploreData;
+const isEmpty =
+  !categories.length && !trendingEvents.length && !studyGroups.length;
 
 export default function ExploreScreen() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -268,195 +162,205 @@ export default function ExploreScreen() {
           </View>
         </View>
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Search */}
-          <View style={styles.searchSection}>
-            <SearchBar
-              placeholder="Buscar eventos, grupos..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onClear={() => setSearchQuery("")}
-            />
-          </View>
+        {isEmpty && (
+          <EmptyState
+            icon={Compass}
+            title="Próximamente"
+            subtitle="Acá vas a encontrar eventos y grupos de estudio"
+          />
+        )}
 
-          {/* Categories */}
-          <View style={styles.section}>
-            <SectionHeader label="Categorías" />
-            {isLoading ? (
-              <FlatList
-                data={[1, 2, 3, 4, 5, 6]}
-                renderItem={() => <SkeletonCard />}
-                keyExtractor={(item) => item.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
+        {!isEmpty && (
+          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+            {/* Search */}
+            <View style={styles.searchSection}>
+              <SearchBar
+                placeholder="Buscar eventos, grupos..."
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onClear={() => setSearchQuery("")}
               />
-            ) : (
-              <FlatList
-                data={categories}
-                renderItem={({ item }) => (
-                  <CategoryCard
-                    name={item.name}
-                    icon={item.icon}
-                    color={item.color}
-                    count={item.count}
-                    onPress={() => handleCategoryPress(item)}
-                  />
-                )}
-                keyExtractor={(item) => item.id.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
-              />
-            )}
-          </View>
+            </View>
 
-          {/* Trending events */}
-          <View style={styles.section}>
-            <SectionHeader label="Eventos destacados" showSeeAll />
-            {isLoading ? (
-              <FlatList
-                data={[1, 2, 3, 4]}
-                renderItem={() => <SkeletonEventCard />}
-                keyExtractor={(item) => item.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
-              />
-            ) : (
-              <FlatList
-                data={isSearching ? searchResults.Events : trendingEvents}
-                renderItem={({ item }) => (
-                  <EventCard
-                    title={item.title}
-                    description={item.description}
-                    date={item.date}
-                    time={item.time}
-                    location={item.location}
-                    attendees={item.attendees}
-                    image={item.image}
-                    category={item.category}
-                    onPress={() => handleEventPress(item)}
-                  />
-                )}
-                keyExtractor={(item) => item.id.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
-              />
-            )}
-          </View>
+            {/* Categories */}
+            <View style={styles.section}>
+              <SectionHeader label="Categorías" />
+              {isLoading ? (
+                <FlatList
+                  data={[1, 2, 3, 4, 5, 6]}
+                  renderItem={() => <SkeletonCard />}
+                  keyExtractor={(item) => item.toString()}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                />
+              ) : (
+                <FlatList
+                  data={categories}
+                  renderItem={({ item }) => (
+                    <CategoryCard
+                      name={item.name}
+                      icon={item.icon}
+                      color={item.color}
+                      count={item.count}
+                      onPress={() => handleCategoryPress(item)}
+                    />
+                  )}
+                  keyExtractor={(item) => item.id.toString()}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                />
+              )}
+            </View>
 
-          {/* Study groups */}
-          <View style={styles.section}>
-            <SectionHeader label="Grupos de estudio" showSeeAll />
-            {isLoading ? (
-              <FlatList
-                data={[1, 2, 3, 4]}
-                renderItem={() => <SkeletonCard width={240} height={120} />}
-                keyExtractor={(item) => item.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
-              />
-            ) : (
-              <FlatList
-                data={isSearching ? searchResults.Groups : studyGroups}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={[
-                      styles.studyGroupCard,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: withAlpha(colors.tint, 0.18),
-                      },
-                    ]}
-                    onPress={() => handleStudyGroupPress(item)}
-                    activeOpacity={0.8}
-                  >
-                    <View style={styles.studyGroupHeader}>
-                      {item.avatar?.startsWith("http") ? (
-                        <Image
-                          source={{ uri: item.avatar }}
-                          style={styles.studyGroupAvatar}
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            styles.studyGroupAvatar,
-                            styles.studyGroupAvatarFallback,
-                            { backgroundColor: withAlpha(colors.tint, 0.1) },
-                          ]}
-                        >
-                          <ThemedText style={styles.studyGroupAvatarText}>
-                            {item.avatar}
+            {/* Trending events */}
+            <View style={styles.section}>
+              <SectionHeader label="Eventos destacados" showSeeAll />
+              {isLoading ? (
+                <FlatList
+                  data={[1, 2, 3, 4]}
+                  renderItem={() => <SkeletonEventCard />}
+                  keyExtractor={(item) => item.toString()}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                />
+              ) : (
+                <FlatList
+                  data={isSearching ? searchResults.Events : trendingEvents}
+                  renderItem={({ item }) => (
+                    <EventCard
+                      title={item.title}
+                      description={item.description}
+                      date={item.date}
+                      time={item.time}
+                      location={item.location}
+                      attendees={item.attendees}
+                      image={item.image}
+                      category={item.category}
+                      onPress={() => handleEventPress(item)}
+                    />
+                  )}
+                  keyExtractor={(item) => item.id.toString()}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                />
+              )}
+            </View>
+
+            {/* Study groups */}
+            <View style={styles.section}>
+              <SectionHeader label="Grupos de estudio" showSeeAll />
+              {isLoading ? (
+                <FlatList
+                  data={[1, 2, 3, 4]}
+                  renderItem={() => <SkeletonCard width={240} height={120} />}
+                  keyExtractor={(item) => item.toString()}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                />
+              ) : (
+                <FlatList
+                  data={isSearching ? searchResults.Groups : studyGroups}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={[
+                        styles.studyGroupCard,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: withAlpha(colors.tint, 0.18),
+                        },
+                      ]}
+                      onPress={() => handleStudyGroupPress(item)}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.studyGroupHeader}>
+                        {item.avatar?.startsWith("http") ? (
+                          <Image
+                            source={{ uri: item.avatar }}
+                            style={styles.studyGroupAvatar}
+                          />
+                        ) : (
+                          <View
+                            style={[
+                              styles.studyGroupAvatar,
+                              styles.studyGroupAvatarFallback,
+                              { backgroundColor: withAlpha(colors.tint, 0.1) },
+                            ]}
+                          >
+                            <ThemedText style={styles.studyGroupAvatarText}>
+                              {item.avatar}
+                            </ThemedText>
+                          </View>
+                        )}
+                        <View style={styles.studyGroupInfo}>
+                          <ThemedText
+                            style={[styles.studyGroupName, { color: colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {item.name}
+                          </ThemedText>
+                          <ThemedText
+                            style={[
+                              styles.studyGroupSubject,
+                              { color: colors.textMuted },
+                            ]}
+                          >
+                            {item.subject}
                           </ThemedText>
                         </View>
-                      )}
-                      <View style={styles.studyGroupInfo}>
-                        <ThemedText
-                          style={[styles.studyGroupName, { color: colors.text }]}
-                          numberOfLines={1}
+                        <TouchableOpacity
+                          style={styles.bookmarkButton}
+                          accessibilityLabel="Guardar grupo"
                         >
-                          {item.name}
-                        </ThemedText>
-                        <ThemedText
-                          style={[
-                            styles.studyGroupSubject,
-                            { color: colors.textMuted },
-                          ]}
-                        >
-                          {item.subject}
-                        </ThemedText>
+                          <Bookmark
+                            size={18}
+                            color={colors.textMuted}
+                            strokeWidth={2}
+                          />
+                        </TouchableOpacity>
                       </View>
-                      <TouchableOpacity
-                        style={styles.bookmarkButton}
-                        accessibilityLabel="Guardar grupo"
-                      >
-                        <Bookmark
-                          size={18}
-                          color={colors.textMuted}
-                          strokeWidth={2}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                    <View style={styles.studyGroupDetails}>
-                      <View style={styles.studyGroupDetail}>
-                        <Users size={14} color={colors.tint} strokeWidth={2} />
-                        <ThemedText
-                          style={[
-                            styles.studyGroupDetailText,
-                            { color: colors.textMuted },
-                          ]}
-                        >
-                          {item.members} miembros
-                        </ThemedText>
+                      <View style={styles.studyGroupDetails}>
+                        <View style={styles.studyGroupDetail}>
+                          <Users size={14} color={colors.tint} strokeWidth={2} />
+                          <ThemedText
+                            style={[
+                              styles.studyGroupDetailText,
+                              { color: colors.textMuted },
+                            ]}
+                          >
+                            {item.members} miembros
+                          </ThemedText>
+                        </View>
+                        <View style={styles.studyGroupDetail}>
+                          <Clock size={14} color={colors.tint} strokeWidth={2} />
+                          <ThemedText
+                            style={[
+                              styles.studyGroupDetailText,
+                              { color: colors.textMuted },
+                            ]}
+                          >
+                            {item.nextSession}
+                          </ThemedText>
+                        </View>
                       </View>
-                      <View style={styles.studyGroupDetail}>
-                        <Clock size={14} color={colors.tint} strokeWidth={2} />
-                        <ThemedText
-                          style={[
-                            styles.studyGroupDetailText,
-                            { color: colors.textMuted },
-                          ]}
-                        >
-                          {item.nextSession}
-                        </ThemedText>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                )}
-                keyExtractor={(item) => item.id.toString()}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
-              />
-            )}
-          </View>
+                    </TouchableOpacity>
+                  )}
+                  keyExtractor={(item) => item.id.toString()}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                />
+              )}
+            </View>
 
-          {/* Bottom padding for the floating tab bar */}
-          <View style={styles.bottomPadding} />
-        </ScrollView>
+            {/* Bottom padding for the floating tab bar */}
+            <View style={styles.bottomPadding} />
+          </ScrollView>
+        )}
       </SafeAreaView>
     </View>
   );

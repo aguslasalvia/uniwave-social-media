@@ -1,0 +1,202 @@
+import {
+  AxiosError,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from "axios";
+
+import { Post, POSTS_PAGE_SIZE } from "@/core/Post";
+import {
+  comments,
+  me,
+  posts,
+  theme,
+  toAuthor,
+  universities,
+  users,
+} from "@/mocks/data";
+
+// Answers the API's endpoints with the sample data, following the same rules.
+
+interface MockRequest {
+  query: Record<string, string | undefined>;
+  body: any;
+}
+
+type MockReply = [status: number, data?: unknown];
+
+const settings = {
+  language: "es",
+  background: "",
+  primaryColor: "",
+  secondaryColor: "",
+  notificationsEnabled: true,
+};
+
+let lastId = 0;
+const newId = () => `mock-new-${++lastId}`;
+
+const nowInSeconds = () => Math.floor(Date.now() / 1000);
+
+const isVisible = (post: Post) => {
+  if (post.privacy === "public" || post.user.id === me.id) return true;
+  const author = users.find((user) => user.id === post.user.id);
+  return (
+    post.privacy === "friends" && !!author?.followedByMe && author.followsMe
+  );
+};
+
+const findPost = (id?: string) =>
+  posts.find((post) => post.id === id && isVisible(post));
+
+const visiblePostsOf = (userId?: string) =>
+  posts.filter((post) => post.user.id === userId && isVisible(post));
+
+const page = (list: Post[], before?: string): MockReply => {
+  const start = before
+    ? list.findIndex((post) => post.cursor === before) + 1
+    : 0;
+  return [200, list.slice(start, start + POSTS_PAGE_SIZE)];
+};
+
+// React Native's FormData has getParts() and the web one has get().
+const readForm = (form: any, name: string) => {
+  if (!form.getParts) return { text: form.get(name), uri: undefined };
+  const part = form.getParts().find((p: any) => p.fieldName === name);
+  return { text: part?.string, uri: part?.uri };
+};
+
+const setLike = (postId: string, liked: boolean): MockReply => {
+  const post = findPost(postId);
+  if (!post) return [404];
+  if (post.likedByMe !== liked) {
+    post.likedByMe = liked;
+    post.likesCount += liked ? 1 : -1;
+  }
+  return [200];
+};
+
+const setFollow = (userId: string, followed: boolean): MockReply => {
+  const user = users.find(({ id }) => id === userId);
+  if (!user) return [404];
+  if (user.followedByMe !== followed) {
+    user.followedByMe = followed;
+    user.followers += followed ? 1 : -1;
+  }
+  return [200];
+};
+
+const routes: Record<string, (request: MockRequest) => MockReply> = {
+  // Any email and password work.
+  "POST /auth/login": () => [200, { token: "mock-token", user: me, theme }],
+  "POST /auth/register": ({ body }) => [body.email === me.email ? 409 : 201],
+  "POST /auth/resend-activation": () => [200],
+  "GET /universities/all": () => [200, universities],
+  "GET /settings/": () => [200, settings],
+  "PATCH /settings/update": ({ body }) => {
+    Object.assign(settings, body);
+    return [200];
+  },
+
+  "GET /posts/latest": ({ query }) =>
+    page(posts.filter(isVisible), query.before),
+  "GET /posts/user": ({ query }) =>
+    page(visiblePostsOf(query.id), query.before),
+  "POST /posts/create": ({ body }) => {
+    const id = newId();
+    const image = readForm(body, "image").uri;
+    comments[id] = [];
+    posts.unshift({
+      id,
+      user: toAuthor(me),
+      content: readForm(body, "content").text,
+      privacy: readForm(body, "privacy").text,
+      imageUrl: image ? [image] : [],
+      createdAt: nowInSeconds(),
+      likesCount: 0,
+      likedByMe: false,
+      comments: 0,
+      cursor: id,
+    });
+    return [201, { id }];
+  },
+  "POST /posts/like": ({ body }) => setLike(body.post_id, true),
+  "DELETE /posts/dislike": ({ body }) => setLike(body.post_id, false),
+
+  "GET /comments/": ({ query }) => {
+    const post = findPost(query.postId);
+    return post ? [200, comments[post.id]] : [404];
+  },
+  "POST /comments/create": ({ body }) => {
+    const post = findPost(body.postId);
+    if (!post) return [404];
+    const id = newId();
+    comments[post.id].push({
+      id,
+      user: toAuthor(me),
+      content: body.content,
+      createdAt: nowInSeconds(),
+    });
+    post.comments += 1;
+    return [201, { id }];
+  },
+
+  "GET /user/stats": () => [
+    200,
+    {
+      posts: visiblePostsOf(me.id).length,
+      followers: users.filter((user) => user.followsMe).length,
+      following: users.filter((user) => user.followedByMe).length,
+    },
+  ],
+  "GET /user/profile": ({ query }) => {
+    const user = users.find(({ id }) => id === query.id);
+    if (!user) return [404];
+    return [
+      200,
+      {
+        ...user,
+        posts: visiblePostsOf(user.id).length,
+        isFriend: user.followedByMe && user.followsMe,
+      },
+    ];
+  },
+  "POST /user/follow": ({ body }) => setFollow(body.user_id, true),
+  "DELETE /user/unfollow": ({ body }) => setFollow(body.user_id, false),
+  "PATCH /user/update": ({ body }) => {
+    const { email, password, oldPassword, ...changes } = body;
+    if (password && !oldPassword) return [400];
+    Object.assign(me, changes);
+    return [200, { user: me, pendingEmail: email }];
+  },
+};
+
+export async function mockAdapter(
+  config: InternalAxiosRequestConfig,
+): Promise<AxiosResponse> {
+  // Long enough to see the loading states.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  const [path, search] = (config.url ?? "").split("?");
+  const route = routes[`${config.method?.toUpperCase()} ${path}`];
+  const query = {
+    ...Object.fromEntries(new URLSearchParams(search)),
+    ...config.params,
+  };
+  // Axios already serialized the JSON bodies; forms arrive as they are.
+  const body =
+    typeof config.data === "string" ? JSON.parse(config.data) : config.data;
+  const [status, data = null] = route ? route({ query, body }) : [404];
+
+  const response: AxiosResponse = {
+    // Copied so the screens never share objects with the sample data.
+    data: JSON.parse(JSON.stringify(data)),
+    status,
+    statusText: "",
+    headers: {},
+    config,
+  };
+  if (status >= 400) {
+    throw new AxiosError(`Mock ${status}`, undefined, config, null, response);
+  }
+  return response;
+}

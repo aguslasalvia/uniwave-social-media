@@ -15,101 +15,18 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
-import { CreatePostModal, PostCard, ThemedText } from "@/components";
+import {
+  CommentsModal,
+  CreatePostModal,
+  PostCard,
+  ThemedText,
+} from "@/components";
 import { withAlpha } from "@/constants/Colors";
 import { Fonts, SHADOW_OFFSET, hardShadow } from "@/constants/Design";
-import { Post } from "@/core/Post";
 import { postService } from "@/services/postService";
 import { useColors } from "@/hooks/useColors";
 import { usePostList } from "@/hooks/usePostList";
 import { useUserProfile } from "@/hooks/useUserProfile";
-
-// Sample posts for development only: shown after the last real one (or when the
-// API is unreachable) so the UI can be previewed with realistic content.
-// Photos/avatars are seeded Lorem Picsum placeholders.
-const mockUser = (
-  id: number,
-  username: string,
-  fullName: string,
-  university: string,
-) => ({
-  id: `mock-user-${id}`,
-  username,
-  fullName,
-  university,
-  avatar: `https://picsum.photos/seed/uw-avatar-${id}/96/96`,
-});
-
-const mockPost = (
-  id: number,
-  user: ReturnType<typeof mockUser>,
-  content: string,
-  hoursAgo: number,
-  likes: number,
-  comments: number,
-  withImage: boolean,
-): Post => ({
-  id: `mock-post-${id}`,
-  user,
-  content,
-  imageUrl: withImage
-    ? [`https://picsum.photos/seed/uw-post-${id}/800/500`]
-    : [],
-  createdAt: Math.floor(Date.now() / 1000) - hoursAgo * 3600,
-  privacy: "public",
-  likesCount: likes,
-  likedByMe: false,
-  comments,
-  cursor: "",
-});
-
-const mockPosts: Post[] = [
-  mockPost(
-    1,
-    mockUser(1, "valen.perez", "Valentina Pérez", "Facultad de Química"),
-    "¡Terminamos el proyecto de laboratorio! Tres semanas de trabajo pero valió la pena. Gracias al equipo 🧪",
-    2,
-    24,
-    5,
-    true,
-  ),
-  mockPost(
-    2,
-    mockUser(2, "mati.rod", "Matías Rodríguez", "Facultad de Ingeniería"),
-    "¿Alguien tiene los apuntes de Cálculo 2 del semestre pasado? Los míos quedaron en la casa de mis viejos 😅",
-    5,
-    8,
-    12,
-    false,
-  ),
-  mockPost(
-    3,
-    mockUser(3, "luciagarcia", "Lucía García", "Facultad de Medicina"),
-    "Atardecer desde la terraza de la facultad. A veces hay que parar y mirar un poco 🌅",
-    9,
-    56,
-    7,
-    true,
-  ),
-  mockPost(
-    4,
-    mockUser(4, "santi.f", "Santiago Fernández", "Facultad de Ciencias"),
-    "Se viene la hackathon del sábado, ¿quién se prende? Todavía quedan lugares en nuestro equipo.",
-    26,
-    15,
-    9,
-    false,
-  ),
-  mockPost(
-    5,
-    mockUser(5, "cami.sosa", "Camila Sosa", "Facultad de Arquitectura"),
-    "Maqueta final entregada ✔️ Ahora sí, a dormir 72 horas seguidas.",
-    50,
-    41,
-    11,
-    true,
-  ),
-];
 
 export default function HomeScreen() {
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
@@ -118,11 +35,9 @@ export default function HomeScreen() {
   const profile = useUserProfile();
   const insets = useSafeAreaInsets();
 
-  const { posts, loading, hasMore, refresh, loadMore, toggleLike } =
+  const { posts, loading, refresh, loadMore, toggleLike, countNewComment } =
     usePostList(postService.fetchPosts);
-
-  const postsData =
-    __DEV__ && !loading && !hasMore ? [...posts, ...mockPosts] : posts;
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
 
   useEffect(() => {
     refresh();
@@ -154,13 +69,9 @@ export default function HomeScreen() {
   };
 
   const handleCreatePostSubmit = async (postData: FormData) => {
-    try {
-      await postService.createPost(postData);
-      // Refresh the feed so the new post appears
-      await refresh();
-    } catch (error) {
-      console.error("Error creating post:", error);
-    }
+    await postService.createPost(postData);
+    // Refresh the feed so the new post appears
+    await refresh();
   };
 
   return (
@@ -207,7 +118,7 @@ export default function HomeScreen() {
 
         {/* Feed */}
         <FlatList
-          data={postsData}
+          data={posts}
           renderItem={({ item }) => (
             <PostCard
               user={item.user}
@@ -220,6 +131,7 @@ export default function HomeScreen() {
               onPress={() => handlePostPress(item)}
               onAuthorPress={() => handleAuthorPress(item.user.id)}
               onLike={() => toggleLike(item)}
+              onComment={() => setCommentsPostId(item.id)}
               onShare={() => handleShare(item.id)}
             />
           )}
@@ -288,6 +200,12 @@ export default function HomeScreen() {
         >
           <Plus size={26} color={colors.background} strokeWidth={2.4} />
         </Pressable>
+
+        <CommentsModal
+          postId={commentsPostId}
+          onClose={() => setCommentsPostId(null)}
+          onCommentAdded={countNewComment}
+        />
 
         <CreatePostModal
           visible={showCreateModal}

@@ -35,8 +35,7 @@ func (cc *CommentController) Create(c *gin.Context) {
 		// CreatedAt is set automatically by GORM.
 	}
 
-	if err := models.CreateComment(c.Request.Context(), &comment); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not create comment"})
+	if handleModelError(c, models.CreateComment(c.Request.Context(), &comment)) {
 		return
 	}
 
@@ -50,9 +49,8 @@ func (cc *CommentController) GetByPost(c *gin.Context) {
 		return
 	}
 
-	comments, err := models.GetCommentsByPost(c.Request.Context(), postID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not retrieve comments"})
+	comments, err := models.GetCommentsByPost(c.Request.Context(), postID, c.GetString("user_id"))
+	if handleModelError(c, err) {
 		return
 	}
 

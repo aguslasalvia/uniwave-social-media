@@ -8,8 +8,37 @@ import (
 	"uniwave/internal/dto"
 	"uniwave/internal/interfaces"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// visibleTo limits a posts query to the ones the user is allowed to see.
+func visibleTo(userID string) func(*gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		return db.Where(`(posts.privacy = ? OR posts.author_id = ? OR (posts.privacy = ?
+			AND EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = posts.author_id)
+			AND EXISTS (SELECT 1 FROM follows WHERE follower_id = posts.author_id AND following_id = ?)))`,
+			core.PrivacyPublic, userID, core.PrivacyFriends, userID, userID)
+	}
+}
+
+// ensurePostVisible returns a 404 both when the post does not exist and when the
+// user may not see it, so hidden posts are not revealed.
+func ensurePostVisible(ctx context.Context, postID, userID string) error {
+	var count int64
+	err := config.DB.WithContext(ctx).
+		Model(&core.Post{}).
+		Scopes(visibleTo(userID)).
+		Where("posts.id = ?", postID).
+		Count(&count).Error
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return &interfaces.HTTPResponse{Code: 404, Message: "Post not found"}
+	}
+	return nil
+}
 
 // CreatePost creates a post together with its images (if any) in one operation.
 func CreatePost(ctx context.Context, post *core.Post) error {
@@ -66,6 +95,10 @@ func UpdatePost(ctx context.Context, userID string, data dto.PostUpdateDTO) erro
 
 // LikePost adds a like. It is idempotent: if it already exists, it does nothing.
 func LikePost(ctx context.Context, postID, userID string) error {
+	if err := ensurePostVisible(ctx, postID, userID); err != nil {
+		return err
+	}
+
 	like := core.Like{PostID: postID, UserID: userID}
 	return config.DB.WithContext(ctx).
 		Clauses(clause.OnConflict{DoNothing: true}).
@@ -79,11 +112,12 @@ func UnlikePost(ctx context.Context, postID, userID string) error {
 		Delete(&core.Like{}).Error
 }
 
-// GetLatestPosts returns the most recent posts already enriched: author,
+// GetLatestPosts returns the most recent posts the user can see, already enriched: author,
 // images, the current user's like state and the comment count.
 func GetLatestPosts(ctx context.Context, currentUserID string) ([]dto.PostResponseDTO, error) {
 	var posts []core.Post
 	err := config.DB.WithContext(ctx).
+		Scopes(visibleTo(currentUserID)).
 		Preload("Author").
 		Preload("Author.University").
 		Preload("Images").

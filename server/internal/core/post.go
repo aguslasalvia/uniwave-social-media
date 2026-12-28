@@ -7,6 +7,18 @@ import (
 	"gorm.io/gorm"
 )
 
+// Who can see a post, besides its author.
+const (
+	PrivacyPublic  = "public"  // everyone
+	PrivacyFriends = "friends" // users who follow the author and are followed back
+	PrivacyPrivate = "private" // nobody else
+)
+
+// IsValidPrivacy reports whether the value is one of the known privacy levels.
+func IsValidPrivacy(privacy string) bool {
+	return privacy == PrivacyPublic || privacy == PrivacyFriends || privacy == PrivacyPrivate
+}
+
 // Post is a feed publication. Its images, likes and comments live in their own
 // related tables (with cascade delete when the post is removed).
 type Post struct {

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"log"
 	"net/http"
 	"strings"
 	"uniwave/internal/core"
@@ -19,7 +20,7 @@ func NewPostController() *PostController {
 }
 
 // handleModelError translates an *interfaces.HTTPResponse into a JSON response,
-// falling back to 500 for any other error. Returns true if an error was handled.
+// falling back to a logged, generic 500 for any other error. Returns true if an error was handled.
 func handleModelError(c *gin.Context, err error) bool {
 	if err == nil {
 		return false
@@ -28,7 +29,8 @@ func handleModelError(c *gin.Context, err error) bool {
 		c.JSON(httpErr.Code, gin.H{"error": httpErr.Message})
 		return true
 	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	log.Printf("%s %s: %v", c.Request.Method, c.FullPath(), err)
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 	return true
 }
 
@@ -65,7 +67,11 @@ func (pc *PostController) CreatePost(c *gin.Context) {
 		return
 	}
 	if post.Privacy == "" {
-		post.Privacy = "public"
+		post.Privacy = core.PrivacyPublic
+	}
+	if !core.IsValidPrivacy(post.Privacy) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid privacy"})
+		return
 	}
 
 	post.AuthorID = userID
@@ -98,6 +104,10 @@ func (pc *PostController) UpdatePost(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Request"})
 		return
 	}
+	if data.Privacy != nil && !core.IsValidPrivacy(*data.Privacy) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid privacy"})
+		return
+	}
 	userID := c.GetString("user_id")
 
 	if handleModelError(c, models.UpdatePost(c.Request.Context(), userID, data)) {
@@ -115,8 +125,7 @@ func (pc *PostController) LikePost(c *gin.Context) {
 	}
 	userID := c.GetString("user_id")
 
-	if err := models.LikePost(c.Request.Context(), data.PostID, userID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not like post"})
+	if handleModelError(c, models.LikePost(c.Request.Context(), data.PostID, userID)) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "post liked"})

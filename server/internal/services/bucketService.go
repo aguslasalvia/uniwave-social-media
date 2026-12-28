@@ -68,3 +68,9 @@ func UploadPostImage(userID string, fileHeader *multipart.FileHeader) (string, e
 	objectName := fmt.Sprintf("%s/%d", userID, time.Now().UnixNano())
 	return uploadImage(config.PostsBucket, objectName, fileHeader)
 }
+
+// UploadEventImage uploads an event's image and returns its public URL.
+func UploadEventImage(userID string, fileHeader *multipart.FileHeader) (string, error) {
+	objectName := fmt.Sprintf("%s/%d", userID, time.Now().UnixNano())
+	return uploadImage(config.EventsBucket, objectName, fileHeader)
+}

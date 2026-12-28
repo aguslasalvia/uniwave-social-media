@@ -35,6 +35,7 @@ func SetupRoutes() *gin.Engine {
 	UnversitiesRouter(r)
 	PostRouter(r)
 	CommentRouter(r)
+	EventRouter(r)
 
 	return r
 }

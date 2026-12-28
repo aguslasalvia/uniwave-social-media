@@ -32,6 +32,8 @@ func init() {
 		&core.Comment{},
 		&core.Like{},
 		&core.Follow{},
+		&core.Event{},
+		&core.EventAttendee{},
 	); err != nil {
 		log.Fatal("Schema migration failed: ", err)
 	}

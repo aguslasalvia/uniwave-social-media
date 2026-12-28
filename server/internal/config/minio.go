@@ -17,6 +17,7 @@ var MinioClient *minio.Client
 const (
 	AvatarsBucket = "avatars"
 	PostsBucket   = "posts"
+	EventsBucket  = "events"
 )
 
 func init() {
@@ -48,6 +49,7 @@ func init() {
 	// directly via their URL.
 	ensureBucket(client, AvatarsBucket)
 	ensureBucket(client, PostsBucket)
+	ensureBucket(client, EventsBucket)
 
 	log.Println("MinIO connected")
 }

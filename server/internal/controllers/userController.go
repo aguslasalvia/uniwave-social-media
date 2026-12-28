@@ -3,6 +3,7 @@ package controllers
 import (
 	"log"
 	"net/http"
+	"strings"
 	"time"
 	"uniwave/internal/core"
 	"uniwave/internal/dto"
@@ -166,6 +167,30 @@ func (uc *UserController) Profile(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, profile)
+}
+
+// Search finds students by the "q" parameter.
+func (uc *UserController) Search(c *gin.Context) {
+	search := strings.TrimSpace(c.Query("q"))
+	if search == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing 'q' parameter"})
+		return
+	}
+
+	users, err := models.SearchUsers(c.Request.Context(), search, c.GetString("user_id"))
+	if handleModelError(c, err) {
+		return
+	}
+	c.JSON(http.StatusOK, users)
+}
+
+// Suggested returns students the current user may want to follow.
+func (uc *UserController) Suggested(c *gin.Context) {
+	users, err := models.SuggestUsers(c.Request.Context(), c.GetString("user_id"))
+	if handleModelError(c, err) {
+		return
+	}
+	c.JSON(http.StatusOK, users)
 }
 
 func (uc *UserController) Follow(c *gin.Context) {

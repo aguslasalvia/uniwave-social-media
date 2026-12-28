@@ -18,6 +18,8 @@ const (
 	MaxPostUploadSize = 40 << 20 // 40 MB
 	// MaxAvatarUploadSize leaves room for the multipart overhead around one image.
 	MaxAvatarUploadSize = MaxImageSize + 1<<20
+	// MaxEventUploadSize leaves room for the event's fields next to its image.
+	MaxEventUploadSize = MaxImageSize + 1<<20
 )
 
 // imageExtensions maps the accepted image types to the extension they are stored with.

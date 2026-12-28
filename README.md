@@ -91,10 +91,17 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 | POST | `/comments/create` | ✅ | Crea comentario |
 | GET | `/user/stats` | ✅ | Posts / seguidores / seguidos |
 | GET | `/user/profile?id=` | ✅ | Perfil público de un usuario y si lo seguís |
+| GET | `/user/search?q=` | ✅ | Busca estudiantes por nombre, usuario, carrera o facultad (máx. 30) |
+| GET | `/user/suggested` | ✅ | Hasta 10 estudiantes para seguir |
 | POST | `/user/follow` | ✅ | Sigue a un usuario |
 | DELETE | `/user/unfollow` | ✅ | Deja de seguir a un usuario |
 | POST | `/user/avatar` | ✅ | Sube foto de perfil (multipart) |
 | PATCH | `/user/update` | ✅ | Actualiza el perfil propio (el email nuevo se confirma por correo) |
+| GET | `/events/upcoming?q=` | ✅ | Próximos eventos, con búsqueda opcional (máx. 50) |
+| POST | `/events/create` | ✅ | Crea un evento (multipart, imagen opcional) |
+| POST | `/events/attend` | ✅ | Se anota en un evento |
+| DELETE | `/events/leave` | ✅ | Se baja de un evento |
+| DELETE | `/events/delete` | ✅ | Borra un evento (solo quien lo organiza) |
 | GET | `/settings/` | ✅ | Configuración del usuario |
 | GET | `/universities/all` | — | Universidades activas |
 
@@ -103,7 +110,7 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 > con menos de 20 posts es la última.
 
 > Las imágenes se suben a MinIO y se sirven por su URL pública
-> (`MINIO_PUBLIC_URL`). Los buckets `avatars` y `posts` se crean
+> (`MINIO_PUBLIC_URL`). Los buckets `avatars`, `posts` y `events` se crean
 > automáticamente con política de lectura pública al iniciar el servidor.
 
 ---

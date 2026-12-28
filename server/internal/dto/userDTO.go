@@ -65,6 +65,19 @@ type UserProfileDTO struct {
 	IsFriend     bool   `json:"isFriend"` // both follow each other
 }
 
+// UserSummaryDTO is a user in a list of people. Like the profile, it must not
+// include private data.
+type UserSummaryDTO struct {
+	ID           string `json:"id"`
+	Username     string `json:"username"`
+	FullName     string `json:"fullName"`
+	University   string `json:"university"`
+	Career       string `json:"career"`
+	Avatar       string `json:"avatar"`
+	FollowedByMe bool   `json:"followedByMe"`
+	FollowsMe    bool   `json:"followsMe"`
+}
+
 // FollowDTO identifies the user to follow or unfollow.
 type FollowDTO struct {
 	UserID string `json:"user_id" binding:"required,uuid"`

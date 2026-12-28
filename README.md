@@ -78,6 +78,7 @@ AutoMigrate) y, si la tabla de universidades está vacía, carga algunas de ejem
 |--------|------|------|-------------|
 | POST | `/auth/register` | — | Registro + correo de activación |
 | POST | `/auth/activate` | — | Activa la cuenta con el token del correo |
+| POST | `/auth/resend-activation` | — | Reenvía el correo de activación (máx. 1 por minuto por cuenta) |
 | POST | `/auth/login` | — | Login, devuelve JWT + tema |
 | GET | `/posts/latest` | ✅ | Feed con autor, likes y nº de comentarios |
 | POST | `/posts/create` | ✅ | Crea post (JSON o multipart con imágenes) |

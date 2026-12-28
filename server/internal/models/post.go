@@ -55,7 +55,7 @@ func DeletePost(ctx context.Context, postData dto.PostInteractionDTO) error {
 	}
 
 	if post.AuthorID != postData.UserID {
-		return &interfaces.HTTPResponse{Code: 401, Message: "Unauthorized Action"}
+		return &interfaces.HTTPResponse{Code: 403, Message: "Forbidden Action"}
 	}
 
 	if err := config.DB.WithContext(ctx).Delete(&core.Post{}, "id = ?", post.ID).Error; err != nil {
@@ -73,7 +73,7 @@ func UpdatePost(ctx context.Context, userID string, data dto.PostUpdateDTO) erro
 	}
 
 	if post.AuthorID != userID {
-		return &interfaces.HTTPResponse{Code: 401, Message: "Unauthorized Action"}
+		return &interfaces.HTTPResponse{Code: 403, Message: "Forbidden Action"}
 	}
 
 	updates := map[string]any{}

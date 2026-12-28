@@ -25,6 +25,9 @@ type User struct {
 	Password     string      `gorm:"not null" json:"-"`
 	Status       bool        `gorm:"default:false" json:"status"` // account activated via email
 	CreatedAt    time.Time   `json:"createdAt"`
+
+	// Last time the activation email was re-requested; limits how often it is sent.
+	ActivationResentAt *time.Time `json:"-"`
 }
 
 // BeforeCreate generates a UUID if one was not assigned yet.

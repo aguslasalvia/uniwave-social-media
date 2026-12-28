@@ -3,6 +3,7 @@ package models
 import (
 	"context"
 	"errors"
+	"time"
 
 	"uniwave/internal/config"
 	"uniwave/internal/core"
@@ -29,6 +30,31 @@ func ActivateUser(ctx context.Context, userID string) error {
 		return errors.New("user not found")
 	}
 	return nil
+}
+
+// activationResendCooldown is the minimum time between two activation resends
+// to the same account.
+const activationResendCooldown = time.Minute
+
+// ClaimActivationResend returns the pending user the activation email must be
+// resent to, or nil if there is nothing to send: unknown email, account already
+// activated, or cooldown still running. The check and the timestamp are a single
+// UPDATE, so simultaneous requests cannot send more than one email.
+func ClaimActivationResend(ctx context.Context, email string) (*core.User, error) {
+	now := time.Now()
+	res := config.DB.WithContext(ctx).
+		Model(&core.User{}).
+		Where("email = ? AND status = ?", email, false).
+		Where("(activation_resent_at IS NULL OR activation_resent_at < ?)", now.Add(-activationResendCooldown)).
+		Update("activation_resent_at", now)
+
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, nil
+	}
+	return FindUserByEmail(ctx, email)
 }
 
 // Login looks up an activated user by email, preloading the university so the

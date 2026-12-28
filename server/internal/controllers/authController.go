@@ -104,17 +104,7 @@ func (ac *AuthController) Register(c *gin.Context) {
 		log.Printf("could not create default settings for %s: %v", user.ID, err)
 	}
 
-	jwt, err := utils.GenerateToken(user.ID, 30)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not generate activation token"})
-		return
-	}
-
-	mailBody := services.ActivationData{
-		Name: user.Username,
-		JWT:  jwt,
-	}
-	if err := services.SendActivationEmail(user.Email, mailBody); err != nil {
+	if err := sendActivationEmail(&user); err != nil {
 		// The account exists; surface the email failure so the client can offer
 		// to resend the activation email instead of silently succeeding.
 		log.Printf("could not send activation email to %s: %v", user.Email, err)
@@ -123,6 +113,43 @@ func (ac *AuthController) Register(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, nil)
+}
+
+// sendActivationEmail emails the user a fresh activation link, valid for 30 hours.
+func sendActivationEmail(user *core.User) error {
+	jwt, err := utils.GenerateToken(user.ID, 30)
+	if err != nil {
+		return err
+	}
+	return services.SendActivationEmail(user.Email, services.ActivationData{
+		Name: user.Username,
+		JWT:  jwt,
+	})
+}
+
+// ResendActivation sends the activation email again. Unless sending fails, the
+// answer is the same whether or not an email was due.
+func (ac *AuthController) ResendActivation(c *gin.Context) {
+	var resendDTO dto.ResendActivationDTO
+	if err := c.ShouldBindJSON(&resendDTO); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
+		return
+	}
+
+	user, err := models.ClaimActivationResend(c.Request.Context(), resendDTO.Email)
+	if handleModelError(c, err) {
+		return
+	}
+
+	if user != nil {
+		if err := sendActivationEmail(user); err != nil {
+			log.Printf("could not resend activation email to user %s: %v", user.ID, err)
+			c.JSON(http.StatusBadGateway, gin.H{"error": "Activation email could not be sent"})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "If the account is pending activation, an email was sent"})
 }
 
 func (ac *AuthController) ActivateAccount(c *gin.Context) {
